@@ -16,7 +16,7 @@ PROGRAM _INIT
 
 	// rbacRoleName: Automation Runtime role the user must hold.
 	// Without it the request gets HTTP 403 "required role not assigned".
-	RunCertWs_0.rbacRoleName := 'WEB_Uploader';
+	RunCertWs_0.rbacRoleName := 'CERTWS_admin';
 
 	// loggerName: event-log module for webservice events
 	// (authorized, denied, authentication failed, completed). Keep logging working.

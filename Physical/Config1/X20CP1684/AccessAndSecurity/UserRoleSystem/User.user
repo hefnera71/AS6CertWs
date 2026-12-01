@@ -18,10 +18,10 @@
       <Property ID="Role[1]" Value="Administrators" />
     </Group>
   </Element>
-  <Element ID="User3" Type="User" Description="test user with RbacAuthWs role">
+  <Element ID="User3" Type="User" Description="test user with role for webservice access">
     <Property ID="Password" Value="$argon2id$v=19$m=512,t=70,p=1$gncH2X3lSeuN$YZ8ScZ2Uc5W5fhhKYgwmY/MTsGiljrkhd+W6Q2o8iys" Description="87654321" />
     <Group ID="Roles">
-      <Property ID="Role[1]" Value="WEB_Uploader" />
+      <Property ID="Role[1]" Value="CERTWS_admin" />
     </Group>
   </Element>
 </Configuration>
