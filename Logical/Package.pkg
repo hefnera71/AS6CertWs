@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?AutomationStudio FileVersion="4.9"?>
+<Package Version="1.0.0" xmlns="http://br-automation.co.at/AS/Package">
+  <Objects>
+    <Object Type="Package" Description="Required Automation Runtime libraries">Libraries</Object>
+    <Object Type="Package" Description="Stand-alone certificate webservice, library documentation, demo and clients">CertHandling</Object>
+    <Object Type="File" Description="Source license">LICENSE.txt</Object>
+  </Objects>
+</Package>

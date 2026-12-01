@@ -1,0 +1,27 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<?AutomationStudio FileVersion="4.9"?>
+<Configuration>
+  <Element ID="Anonymous" Type="User">
+    <Group ID="Roles">
+      <Property ID="Role[1]" Value="Everyone" />
+    </Group>
+  </Element>
+  <Element ID="User1" Type="User">
+    <Property ID="Password" Value="$argon2id$v=19$m=512,t=70,p=1$dSOyQJW93+eF$Z/vsCZrKegpDrrVnm5EHs5PzSq0+d0uIxOpVwVZPeSY" />
+    <Group ID="Roles">
+      <Property ID="Role[1]" Value="Everyone" />
+    </Group>
+  </Element>
+  <Element ID="User2" Type="User" Description="test user">
+    <Property ID="Password" Value="$argon2id$v=19$m=512,t=70,p=1$Qcnnw7+pJmke$2nO3x+aGf2e60roqkHFqLYHBa+2m+bVoZpU6UsSdq20" Description="12345678" />
+    <Group ID="Roles">
+      <Property ID="Role[1]" Value="Administrators" />
+    </Group>
+  </Element>
+  <Element ID="User3" Type="User" Description="test user with RbacAuthWs role">
+    <Property ID="Password" Value="$argon2id$v=19$m=512,t=70,p=1$gncH2X3lSeuN$YZ8ScZ2Uc5W5fhhKYgwmY/MTsGiljrkhd+W6Q2o8iys" Description="87654321" />
+    <Group ID="Roles">
+      <Property ID="Role[1]" Value="WEB_Uploader" />
+    </Group>
+  </Element>
+</Configuration>

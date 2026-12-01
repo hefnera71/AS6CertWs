@@ -1,0 +1,30 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<?AutomationStudio WorkingVersion="6.7" FileVersion="4.9"?>
+<Hardware xmlns="http://br-automation.co.at/AS/Hardware">
+  <Module Name="X20CP1684" Type="X20CP1684" Version="1.9.0.2">
+    <Connector Name="IF2">
+      <Parameter ID="ActivateDevice" Value="1" />
+      <Parameter ID="HostName" Value="alexcp1684" />
+      <Parameter ID="ActivateSnmp" Value="1" />
+    </Connector>
+    <Connector Name="IF3">
+      <Parameter ID="EplHostName" Value="alexcp1684" />
+      <Parameter ID="HostName" Value="alexcp1684" />
+    </Connector>
+    <Parameter ID="ConfigurationID" Value="BnRCommunitySamples_Config1" />
+    <Parameter ID="VolatileGlobalPvSize" Value="128000" />
+    <Parameter ID="ActivateEncryption" Value="0" />
+    <Group ID="FileDevice1" />
+    <Parameter ID="FileDeviceName1" Value="USER" />
+    <Parameter ID="FileDevicePath1" Value="USER_PATH" />
+    <Parameter ID="EthernetHostName" Value="alexcp1684" />
+    <Parameter ID="ActivateDns" Value="1" />
+    <Parameter ID="DnsDefaultDomain" Value="fritz.box" />
+    <Parameter ID="GetDnsFromDhcp" Value="2" />
+    <Parameter ID="ActivateFtpServer" Value="1" />
+    <Parameter ID="ActivateWebServer" Value="1" />
+    <Parameter ID="WebServerProtocol" Value="3" />
+    <Parameter ID="HttpsSslCfg" Value="SSLCfgForWebserverDemo" />
+    <Parameter ID="ActivateSdm" Value="1" />
+  </Module>
+</Hardware>

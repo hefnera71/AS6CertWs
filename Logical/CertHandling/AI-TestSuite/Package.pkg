@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?AutomationStudio FileVersion="4.9"?>
+<Package xmlns="http://br-automation.co.at/AS/Package">
+  <Objects>
+    <Object Type="File" Description="Shared shell helpers for the AI test suite">certdemo_common.sh</Object>
+    <Object Type="File" Description="Shell client for identity operations 1, 2, 23 and 24">identity.sh</Object>
+    <Object Type="File" Description="Shell client for own-certificate operations 10, 11, 12 and 50">own_certificate.sh</Object>
+    <Object Type="File" Description="Shell client for trusted-certificate operations 13, 14, 15 and 51">trusted_certificate.sh</Object>
+    <Object Type="File" Description="Shell client for private-key operations 20, 21 and 22">private_key.sh</Object>
+    <Object Type="File" Description="Shell client for revocation-list operations 30, 31, 32 and 52">revocation_list.sh</Object>
+    <Object Type="File" Description="Shell client for signing-request operations 40, 41, 42 and 43">signing_request.sh</Object>
+    <Object Type="File" Description="Test-only certificate material generator">make_test_material.sh</Object>
+    <Object Type="File" Description="Full-feature shell test driver">run_full_test.sh</Object>
+  </Objects>
+</Package>

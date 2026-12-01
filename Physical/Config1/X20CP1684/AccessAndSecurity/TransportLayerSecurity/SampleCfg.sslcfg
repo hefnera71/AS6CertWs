@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<?AutomationStudio FileVersion="4.9"?>
+<Configuration>
+  <Element ID="SSLCfgForWebserverDemo" Type="SSLCFG">
+    <Selector ID="SSLCfgType" Value="CommonSslCfg">
+      <Group ID="OwnCertificate">
+        <Property ID="OwnCertificate" Value="CertWsTest.cer" />
+        <Property ID="OwnCertificatePrivateKey" Value="CertWsTest.key" />
+        <Property ID="OwnCertificatePasswordEncrypted" Value="[crypted]:lMgNBGhfPFa0pdhFXQ5KKQ==" />
+      </Group>
+      <Selector ID="SSLCipherSuite" Value="TLS_1_3">
+        <Property ID="TLS_AES_128_GCM_SHA256" Value="on" />
+        <Property ID="TLS_AES_256_GCM_SHA384" Value="on" />
+        <Property ID="TLS_CHACHA20_POLY1305_SHA256" Value="on" />
+        <Property ID="TLS_AES_128_CCM_SHA256" Value="on" />
+        <Property ID="TLS_AES_128_CCM_8_SHA256" Value="on" />
+      </Selector>
+      <Selector ID="ValidateCommBuddy" Value="off" />
+    </Selector>
+  </Element>
+</Configuration>
