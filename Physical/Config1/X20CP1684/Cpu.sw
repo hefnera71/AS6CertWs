@@ -42,5 +42,6 @@
     <LibraryObject Name="UaCore" Source="" Memory="UserROM" Language="Binary" Debugging="false" />
     <LibraryObject Name="asieccon" Source="" Memory="UserROM" Language="Binary" Debugging="false" />
     <LibraryObject Name="sys_lib" Source="Libraries.sys_lib.lby" Memory="UserROM" Language="Binary" Debugging="false" />
+    <LibraryObject Name="ArSsl" Source="Libraries.ArSsl.lby" Memory="UserROM" Language="Binary" Debugging="false" />
   </Libraries>
 </SwConfiguration>

@@ -21,8 +21,9 @@ See the [project overview](../../../README.md) for build/run instructions and th
 `CertWsLib` exposes the certificate workflows of an Automation Runtime controller over HTTPS:
 generate and replace a self-signed identity, import and export own certificates, third-party
 (trusted) certificates, private keys, revocation lists (CRL), and certificate signing requests (CSR),
-read details, and schedule an explicitly confirmed warm restart when separately enabled. Each
-`CertWebservice` instance contains both the HTTP interface and its own ArCert executor:
+read details, manage the runtime TLS/SSL configurations (ArSsl), and schedule an explicitly
+confirmed warm restart when separately enabled. Each
+`CertWebservice` instance contains both the HTTP interface and its own ArCert/ArSsl executor:
 
 | Part | Where | Role |
 |---|---|---|
@@ -40,7 +41,7 @@ HTTP client ──HTTPS POST──► CertWebservice (task RunCertWs) ──► 
 ## 2. Requirements
 
 - Automation Studio 6.7 or later, Automation Runtime 6.8.x (tested with 6.8.1), an X20 CPU or ARSim.
-- Libraries used by `CertWsLib`: `ArCert`, `AsARCfg`, `ArUser`, `ArEventLog`, `AsHttp`, `AsBrStr`, `astime`, `standard`, `sys_lib`
+- Libraries used by `CertWsLib`: `ArCert`, `ArSsl`, `AsARCfg`, `ArUser`, `ArEventLog`, `AsHttp`, `AsBrStr`, `astime`, `standard`, `sys_lib`
   (already listed in `CertHandling/CertWsLib/IEC.lby`).
 - A user with the role named in `rbacRoleName` (default `WEB_Uploader`) in the User/Role configuration.
 - TLS: the PLC uses a self-signed certificate in the test setup. Use a verified certificate in production.
@@ -131,6 +132,7 @@ increments `DeniedCount`. Unknown operation numbers are always disabled.
 | `SigningRequest` | 40 create, 41 export, 42 delete, 43 details | `CERTWS_CSR_CREATE` 1, `_EXPORT` 2, `_DELETE` 4, `_DETAILS` 8, `_ALL` |
 | `Details` | 50 own, 51 trusted, 52 CRL, 60 network information (read-only) | `CERTWS_DET_OWN` 1, `_TRUSTED` 2, `_CRL` 4, `_NETWORK` 8, `_ALL` 15 |
 | `Maintenance` | 70 schedule PLC warm restart | `CERTWS_MNT_WARM_RESTART` 1, `_ALL` 1 |
+| `SslConfiguration` | 80 list, 81 details, 82 create, 83 modify, 84 delete SSL configurations | `CERTWS_SSL_LIST` 1, `_DETAILS` 2, `_CREATE` 4, `_MODIFY` 8, `_DELETE` 16, `_READ` 3, `_ALL` 31 |
 
 Rules:
 - Set every field explicitly. A field that is never set is 0, and that section is denied.
@@ -163,6 +165,7 @@ MyCertWs.allowedOperations.PrivateKey := 0;
 MyCertWs.allowedOperations.Revocation := 0;
 MyCertWs.allowedOperations.SigningRequest := 0;
 MyCertWs.allowedOperations.Details := CERTWS_DET_ALL;
+MyCertWs.allowedOperations.SslConfiguration := CERTWS_SSL_READ;
 
 // Maintenance switch: no private-key operations while MaintenanceMode is TRUE
 IF MaintenanceMode THEN
@@ -173,7 +176,10 @@ END_IF;
 ```
 
 Private keys and their export are the most sensitive operations. Keep `PrivateKey` bit 2
-(`CERTWS_KEY_EXPORT`) disabled unless a workflow really needs it.
+(`CERTWS_KEY_EXPORT`) disabled unless a workflow really needs it. SSL-configuration changes
+(82–84) decide which identity and trust anchors the PLC's TLS endpoints use; grant
+`CERTWS_SSL_CREATE`, `_MODIFY` and `_DELETE` only where this is intended. `RunCertWs` enables
+`CERTWS_SSL_ALL` as a sample; use `CERTWS_SSL_READ` when only inspection is needed.
 
 ## 6. HTTP interface
 
@@ -194,17 +200,22 @@ Private keys and their export are the most sensitive operations. Keep `PrivateKe
 |---|---|---|
 | `operation` | all | Number from section 6.4. |
 | `name` | 1, 2, 10–14, 23, 30–31, 40–43, 50–52 | Name with extension, up to 255 characters. Object name in the certificate store. |
-| `privateKeyName` | 1, 2, 20–23, 40 | Private key name with extension. |
-| `privateKeyPassword` | 1, 2, 20 | Password for a generated or encrypted key. Never log it. |
+| `privateKeyName` | 1, 2, 20–23, 40, 82, 83 | Private key name with extension. For 82/83 the key referenced by the SSL configuration. |
+| `privateKeyPassword` | 1, 2, 20, 82, 83 | Password for a generated or encrypted key; for 82/83 the password of the SSL configuration's key. Never log it. |
 | `countryCode` | 1, 2, 40 | Two letters, default `AT`. |
 | `stateProvince`, `locality`, `organization`, `organizationUnit`, `contactEmail`, `commonName` | 1, 2, 40 | Subject fields. |
 | `dnsName`, `ip`, `uri` | 1, 2, 40 | Subject alternative names. |
 | `ethIfName` | 60 | Required Ethernet device name, for example `IF2` or `SL1.IF2`, at most 80 bytes. No default interface is selected. |
-| `index` | 43, 50, 51, 52 | Zero-based detail index, used when `name` is empty. |
+| `index` | 43, 50, 51, 52, 81 | Zero-based detail index, used when `name` (or `sslConfigName` for 81) is empty. |
+| `sslConfigName` | 81–84 | SSL configuration name, up to 255 bytes. `CertWsSslValidate` is reserved. |
+| `ownCertificate` | 82, 83 | Own certificate the SSL configuration presents (name with extension). |
+| `sslVersion` | 82, 83 | `1.2` (or `1`) / `1.3` (or `2`). Empty: TLS 1.2 on create, unchanged on modify. |
+| `trustedCertificates` | 82, 83 | Comma-separated trusted-certificate names, at most 16 entries of 255 bytes, 4200 bytes in total. On 83, `-` clears the list. |
+| `crls` | 82, 83 | Comma-separated CRL names, same limits. Only allowed together with trusted certificates. On 83, `-` clears the list. |
 | `validTimeSeconds` | 1, 2 | Validity, default 31536000 (one year). |
 | `keySize` | 1, 2 | 1 = RSA 1024 (legacy), 2 = RSA 2048 (default), 3 = RSA 4096. |
 | `csrKeySize` | 40 | 1 = RSA 2048 (default), 2 = RSA 4096. |
-| `allowDelete` | 2, 12, 15, 22, 24, 32, 42 | Must be `true` or `1`. Without it the delete is rejected. |
+| `allowDelete` | 2, 12, 15, 22, 24, 32, 42, 83, 84 | Must be `true` or `1`. Without it the delete/replace is rejected. |
 | `allowPrivateKeyExport` | 21 | Must be `true` or `1`. Without it the export is rejected. |
 | `confirmReboot` | 70 | Must be `true` or `1`; explicit per-request consent for the warm restart. |
 | `data` | 10, 13, 23, 30 | Base64 of the certificate or CRL (PEM or DER). |
@@ -234,6 +245,9 @@ JSON body. Fields present depend on the operation:
 | `crl` | `name`, `issuer`, `version`, `crlNumber`, `effectiveDate`, `nextUpdate` (operations 30, 52). |
 | `csr` | `name`, `subject`, `version` (operations 40, 43). |
 | `network` | `ethIfName`, `dnsName`, `ip` on successful operation 60. No partial network object is returned on errors. |
+| `sslConfigurations`, `sslConfigurationCount`, `truncated` | Operation 80: up to 32 configuration names, the total count found, and whether names were omitted. |
+| `sslConfiguration` | Operation 81: `name`, `ownCertificate`, `sslVersion` (`1.2`/`1.3`), `cipherCount`, `trustedCertificateCount`, `crlCount`, `trustedCertificates[]`, `crls[]`, `ciphers[]` and `truncated`. Up to 16 trusted certificates, 16 CRLs and 32 ciphers are listed. The private-key name and password are not returned. |
+| `sslConfigName` | Operations 82–84: the configuration that was created, modified or deleted. |
 
 Error responses have `status:error` and usually a `reason`.
 
@@ -242,13 +256,13 @@ Error responses have `status:error` and usually a `reason`.
 | HTTP | Body reason (examples) | Cause |
 |---|---|---|
 | 200 | `status:ok` | Certificate operation done, or operation 70 accepted and scheduled. Errors from ArCert with `state:5` also return 500, see below. |
-| 400 | `invalid or oversized data Base64 payload`, `dataText exceeds the import buffer`, `confirmReboot must be true` | Invalid input; the backend rejected the command or operation 70 lacked explicit confirmation. |
+| 400 | `invalid or oversized data Base64 payload`, `dataText exceeds the import buffer`, `confirmReboot must be true`, `sslVersion must be 1.2 or 1.3`, `sslConfigName or ownCertificate exceeds 255 bytes`, `trustedCertificates or crls exceeds 4200 bytes`; `state:6` with a `reason` such as `SslConfigName is required` | Invalid input; the backend rejected the command or operation 70 lacked explicit confirmation. |
 | 401 | `user authentication failed`; `invalid or expired session` | Wrong or missing credentials, or an invalid UUID. |
 | 403 | `required role not assigned` | Authenticated, but without the role. |
 | 403 | `operation disabled by configuration` | Blocked by `allowedOperations` (section 5). |
 | 405 | `POST required` | Any method other than POST, and `mode=html` on the stand-alone endpoint. |
 | 409 | `certificate service is busy` | This instance's previous operation is still running or awaiting acknowledgement. |
-| 500 | `state:5`, `Base64 response encoding failed` | ArCert or AsARCfg returned an error. Read `statusID` and `reason`. |
+| 500 | `state:5`, `Base64 response encoding failed` | ArCert, ArSsl or AsARCfg returned an error. Read `statusID` and `reason`. |
 | 503 | `temporarily blocked after authentication failures` | Five consecutive failures; block for `authBlockTime`. |
 | 503 | `PLC warm restart is pending` | A previous operation 70 was accepted; other operations are rejected while restart is pending. |
 | 504 | `certificate operation timed out` | No result within `operationTimeout`; for TLS-material changes, the response flags the restart requirement because the operation may still complete. |
@@ -284,6 +298,11 @@ Required fields are listed; optional fields from section 6.2 can be added.
 | 52 | CRL details | `name` or `index` | Details | crl | No |
 | 60 | Read interface hostname and IPv4 address | `ethIfName` | Details | network | No |
 | 70 | Schedule PLC warm restart | `confirmReboot=true` | Maintenance | Acceptance message; not an ArCert operation. | Scheduled by this action |
+| 80 | List SSL configurations | – | SslConfiguration | `sslConfigurations` | No |
+| 81 | SSL configuration details | `sslConfigName` or `index` | SslConfiguration | `sslConfiguration` | No |
+| 82 | Create SSL configuration | `sslConfigName`, `ownCertificate`, `privateKeyName` | SslConfiguration | `sslConfigName` | Yes for web, FTP and OPC UA servers; clients use it on the next connection |
+| 83 | Modify SSL configuration | `sslConfigName`, `allowDelete=true` | SslConfiguration | `sslConfigName` | Yes for web, FTP and OPC UA servers; clients use it on the next connection |
+| 84 | Delete SSL configuration | `sslConfigName`, `allowDelete=true` | SslConfiguration | `sslConfigName` | Yes for web, FTP and OPC UA servers; clients use it on the next connection |
 
 Deleting an object that does not exist returns `status:error`. Export requests do not return data
 until the operation is done.
@@ -296,8 +315,9 @@ diagnostic; a missing `ethIfName` returns HTTP 400. Network settings are never c
 
 For operations 1, 2, 10, 12, 13, 15, 20, 22, 23, 24, 30, 32 and 40, a warm restart is
 necessary when the changed or removed item is referenced by an active TLS/SSL configuration.
-The service cannot inspect those configurations, so `warmRestartRequired` is true for these
-operations and the note explains the condition. A failed or timed-out operation may have
+The service does not check whether a changed item is referenced, so `warmRestartRequired` is
+true for these operations and the note explains the condition; use operation 81 to see which
+certificates and CRLs an SSL configuration references. A failed or timed-out operation may have
 partially applied changes; check its result before deciding whether to restart. B&R's
 [TLS/SSL runtime-update guidance](https://help.br-automation.com/#/en/6/access_and_security/ssl/ssl_library.html)
 states that updated TLS material is used after a warm restart. The
@@ -321,10 +341,55 @@ Example successful response:
 
 Operation 70 returns `{"status":"ok","operation":70,"warmRestartScheduled":true,"message":"PLC warm restart scheduled after this response; ensure file writes are complete"}`.
 
+### 6.6 SSL configurations (operations 80–84)
+
+Operations 80–84 use the B&R `ArSsl` library to manage the runtime TLS/SSL configurations
+that select an own certificate, private key, TLS version, trusted certificates and CRLs from
+the certificate store. The referenced store items must exist; create or import them first
+(operations 1, 10, 13, 20, 23, 30).
+
+- **80 list** reads `ArSslGetCfgDetails` by index until the runtime reports no further entry.
+- **81 details** reads one configuration by `sslConfigName` or `index`, then its trusted
+  certificates (`ArSslGetCertificate`), CRLs (`ArSslGetCRL`) and ciphers (`ArSslGetCipher`).
+- **82 create** calls `ArSslCreateCfg`. An existing name returns the ArSsl error
+  `arSSL_ERR_CFG_ALREADY_EXISTS`.
+- **83 modify**: ArSsl has no edit function. The backend reads the current configuration,
+  merges the request (empty fields keep the current value; `-` clears a list), validates the
+  result by creating and deleting the temporary configuration `CertWsSslValidate`, then deletes
+  and recreates the target. If the final create fails after the delete, the configuration is
+  missing; the response reports the error and the previous values can be restored with 82.
+  Because the key password cannot be read back, pass `privateKeyPassword` again when the key
+  is encrypted.
+- **84 delete** calls `ArSslDeleteCfg`.
+
+ArSsl cannot create configurations that contain issuer certificates or explicit cipher lists;
+ciphers are reported but are chosen by the runtime from the TLS version. CRLs are accepted only
+together with trusted certificates. Configurations created at runtime are managed by Automation
+Runtime; verify on your target whether they persist after a restart or a project transfer, and
+keep the configuration in the Automation Studio project when it must be permanent.
+
+Restart behavior from the B&R TLS/SSL documentation: an SSL client uses a changed configuration
+on its next connection, while the web server, FTP server and OPC UA server apply it only after a
+warm restart. Operations 82–84 therefore return `warmRestartRequired:true` with an SSL-specific
+`warmRestartNote`. Schedule the restart with operation 70 when a server endpoint is affected.
+
+In HTML mode, the form offers operations 80–84 and their fields. The result page shows the
+status, reason and SSL-specific warm-restart note; for operation 80 it lists the configuration
+names and count, and for operation 81 the name, own certificate, TLS version, trusted
+certificates, CRLs and ciphers. Like the JSON response, it never shows the private-key name or
+password, and it adds a note when the result was truncated.
+
+Example responses:
+
+```json
+{"status":"ok","state":4,"operation":80,"warmRestartRequired":false,"statusID":0,"dataSize":0,"neededDataSize":0,"sslConfigurations":["WebSsl","OpcUaSsl"],"sslConfigurationCount":2,"truncated":false}
+{"status":"ok","state":4,"operation":81,"warmRestartRequired":false,"statusID":0,"dataSize":0,"neededDataSize":0,"sslConfiguration":{"name":"WebSsl","ownCertificate":"Machine.cer","sslVersion":"1.3","cipherCount":3,"trustedCertificateCount":1,"crlCount":0,"trustedCertificates":["CaRoot.cer"],"crls":[],"ciphers":["TLS_AES_256_GCM_SHA384","TLS_CHACHA20_POLY1305_SHA256","TLS_AES_128_GCM_SHA256"],"truncated":false}}
+```
+
 ## 7. PowerShell client
 
 Use [`CertWsInterface.ps1`](../scripts/CertWsInterface.ps1) for the project's certificate and network
-operations. The [PowerShell client guide](../scripts/CertWsInterface.UserGuide.md) documents all 25
+operations. The [PowerShell client guide](../scripts/CertWsInterface.UserGuide.md) documents all 30
 operations, prompts, parameters, extension defaults, secure connection setup, and file handling.
 The client uses `curl.exe` for HTTPS transport and verifies the PLC certificate by default.
 
@@ -353,6 +418,14 @@ Use the same client for common workflows:
 
 # Read network information for a runtime interface
 .\scripts\CertWsInterface.ps1 @connection -Operation 60 -EthIfName IF2
+
+# Manage SSL configurations
+.\scripts\CertWsInterface.ps1 @connection -Operation 80
+.\scripts\CertWsInterface.ps1 @connection -Operation 82 -SslConfigName WebSsl `
+    -OwnCertificate Machine.cer -PrivateKeyName Machine.key -SslVersion 1.3 -TrustedCertificates CaRoot.cer
+.\scripts\CertWsInterface.ps1 @connection -Operation 81 -SslConfigName WebSsl
+.\scripts\CertWsInterface.ps1 @connection -Operation 83 -SslConfigName WebSsl -Crls - -AllowDelete
+.\scripts\CertWsInterface.ps1 @connection -Operation 84 -SslConfigName WebSsl -AllowDelete
 ```
 
 Use `-Operation` 10/13/23/30 to import certificate, trust, identity, or CRL data from
@@ -419,7 +492,8 @@ UUID, the role, and the masks. The browser stores the UUID in the URL, so use it
 
 - Use an own `serviceName` and a dedicated role (not `WEB_Uploader` from the sample).
 - Set `allowedOperations` explicitly. Keep `OwnCertificate` export, `PrivateKey` export and delete, and
-  all `Delete*` bits disabled unless a workflow needs them.
+  all `Delete*` bits disabled unless a workflow needs them. Limit `SslConfiguration` to
+  `CERTWS_SSL_READ` unless SSL configurations must be changed remotely.
 - Use `useSessionAuth = FALSE` only with user accounts that are dedicated to certificate work.
 - Replace the self-signed TLS certificate and use `-CaCertificateFile` with the PowerShell client.
 - Keep `loggerName` valid: the webservice writes its audit trail there.
@@ -440,12 +514,14 @@ Invoke-Pester .\scripts\CertWsInterface.Tests.ps1
 
 These tests verify request fields, encoding, extension defaults, consent checks, TLS options,
 and response/error handling. They do not prove PLC authentication, runtime behavior, or live
-certificate-store changes. Project build and ARSim evidence are not included in this workspace.
+certificate-store changes. Operations 80–84 were built successfully but have not yet been
+exercised on a controller or ARSim in this workspace. Project build and ARSim evidence are not included in this workspace.
 Perform live operations only with an authorized account, verified TLS, and disposable test objects.
 
 ## 11. Embedded backend
 
-Each instance executes one operation at a time through its own ArCert function blocks. Instances
+Each instance executes one operation at a time through its own ArCert function blocks and an
+embedded `CertWsSslBackend` (ArSsl state machine for operations 80–84). Instances
 are independent, not globally serialized; clients must coordinate conflicting operations against
 the same controller certificate store. The two sample endpoints have separate instances.
 

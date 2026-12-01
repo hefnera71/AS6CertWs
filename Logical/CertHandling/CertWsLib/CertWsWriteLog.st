@@ -30,6 +30,11 @@ FUNCTION CertWsWriteLog
 		CERT_OP_GET_CRL_DETAILS: ActionName := 'Read CRL details';
 		CERT_OP_GET_NETWORK_INFO: ActionName := 'Read network information';
 		CERT_OP_WARM_RESTART: ActionName := 'Schedule PLC warm restart';
+		CERT_OP_SSL_LIST: ActionName := 'List SSL configurations';
+		CERT_OP_SSL_GET_DETAILS: ActionName := 'Read SSL configuration details';
+		CERT_OP_SSL_CREATE: ActionName := 'Create SSL configuration';
+		CERT_OP_SSL_MODIFY: ActionName := 'Modify SSL configuration';
+		CERT_OP_SSL_DELETE: ActionName := 'Delete SSL configuration';
 	ELSE
 		ActionName := 'Unknown operation';
 	END_CASE;

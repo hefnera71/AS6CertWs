@@ -43,7 +43,10 @@ The HTTPS resource is `certadmin.cgi`; each request uses an existing PLC usernam
 with role `WEB_Uploader`. UUID sessions and browser HTML mode require the separate
 WsRbacAuthUpload implementation and are not provided by this project.
 All certificate action masks are enabled, including destructive operations and private-key
-export. PLC warm restart (operation 70) is a separate maintenance action and is disabled by
+export. SSL configuration management via ArSsl (operations 80-84: list, details, create,
+modify, delete) is enabled through the `SslConfiguration` mask; create/modify/delete report
+`warmRestartRequired` because the web, FTP, and OPC UA servers apply changed SSL
+configurations only after a warm restart. PLC warm restart (operation 70) is a separate maintenance action and is disabled by
 default; enabling it requires setting the `Maintenance` mask and explicitly confirming each
 request. It is never triggered automatically by certificate changes. Before requesting it,
 ensure file-writing function blocks have completed; the restart disconnects the client.
@@ -63,7 +66,7 @@ Invoke-Pester .\Logical\CertHandling\scripts\CertWsInterface.Tests.ps1
 ```
 
 Use [CertWsInterface.ps1](Logical/CertHandling/scripts/CertWsInterface.ps1) for certificate
-operations and network readout. Its mocked tests validate client behavior only; they do not
+operations, SSL configurations, and network readout. Its mocked tests validate client behavior only; they do not
 replace testing against an authorized PLC or ARSim instance.
 
 The project retains the original source licenses. No production readiness or live

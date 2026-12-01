@@ -31,5 +31,10 @@ FUNCTION CertWsOperationAllowed
 		52: CertWsOperationAllowed := (setup.Details AND CERTWS_DET_CRL) <> 0;
 		60: CertWsOperationAllowed := (setup.Details AND CERTWS_DET_NETWORK) <> 0;
 		70: CertWsOperationAllowed := (setup.Maintenance AND CERTWS_MNT_WARM_RESTART) <> 0;
+		80: CertWsOperationAllowed := (setup.SslConfiguration AND CERTWS_SSL_LIST) <> 0;
+		81: CertWsOperationAllowed := (setup.SslConfiguration AND CERTWS_SSL_DETAILS) <> 0;
+		82: CertWsOperationAllowed := (setup.SslConfiguration AND CERTWS_SSL_CREATE) <> 0;
+		83: CertWsOperationAllowed := (setup.SslConfiguration AND CERTWS_SSL_MODIFY) <> 0;
+		84: CertWsOperationAllowed := (setup.SslConfiguration AND CERTWS_SSL_DELETE) <> 0;
 	END_CASE;
 END_FUNCTION

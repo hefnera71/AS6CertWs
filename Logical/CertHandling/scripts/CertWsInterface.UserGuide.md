@@ -3,7 +3,7 @@
 ## 1. Purpose and requirements
 
 [`CertWsInterface.ps1`](CertWsInterface.ps1) is a PowerShell HTTPS client for CertWsLib. It supports
-all 25 certificate-management, network-information, and maintenance actions, either from a repeating
+all 30 certificate-management, SSL-configuration, network-information, and maintenance actions, either from a repeating
 interactive menu or as a single command-line operation.
 
 Requirements:
@@ -111,6 +111,10 @@ dots in directory names do not count as a file extension. No file-format convers
 | CRL `-DataFile`: 30 | `.crl` |
 | `-OutFile`: 11/14, 21, 31, 41 | `.cer`, `.key`, `.crl`, `.csr`, respectively |
 | `-CaCertificateFile` | `.pem` |
+| `-OwnCertificate`, `-TrustedCertificates` entries: 82, 83 | `.cer` |
+| `-Crls` entries: 82, 83 | `.crl` |
+
+`-SslConfigName` is never extended; it names an SSL configuration, not a store object.
 
 For example, `-Name Machine` means `Machine.cer` for certificate operations and
 `Machine.csr` for CSR operations. `-PrivateKeyName Machine` means `Machine.key`.
@@ -189,6 +193,11 @@ For each export, `-OutFile` is required.
 | 52 | CRL details | `-Name` or `-Index` | Returns CRL metadata. | No |
 | 60 | Read interface network information | `-EthIfName` | Returns interface hostname and IPv4 address; read-only. | No |
 | 70 | Schedule PLC warm restart | `-ConfirmReboot` | Separately gated maintenance action; the server must also enable its Maintenance mask. | Scheduled by this action |
+| 80 | List SSL configurations | – | Returns `sslConfigurations` (up to 32 names), `sslConfigurationCount`, `truncated`. | No |
+| 81 | SSL configuration details | `-SslConfigName` or `-Index` | Returns own certificate, TLS version, trusted certificates, CRLs and ciphers. Key name/password are not returned. | No |
+| 82 | Create SSL configuration | `-SslConfigName`, `-OwnCertificate`, `-PrivateKeyName` | Optional `-PrivateKeyPassword`, `-SslVersion`, `-TrustedCertificates`, `-Crls`. Referenced store objects must already exist. | Yes for web, FTP and OPC UA servers; clients use it on the next connection |
+| 83 | Modify SSL configuration | `-SslConfigName`; replacement consent | Omitted inputs keep their current values; `-TrustedCertificates -` or `-Crls -` clears a list. Validated, then deleted and recreated; not atomic. | Yes for web, FTP and OPC UA servers; clients use it on the next connection |
+| 84 | Delete SSL configuration | `-SslConfigName`; deletion consent | Removes the configuration; store objects stay. | Yes for web, FTP and OPC UA servers; clients use it on the next connection |
 
 Operation 70 is never run automatically after certificate changes. The request requires an
 explicit confirmation (`-ConfirmReboot` in PowerShell, or `confirmReboot=true` in the HTTP form)
@@ -199,7 +208,7 @@ blocks have finished. The restart call cannot verify writes in other application
 
 For operations marked "If ... used by active TLS configuration," a warm restart is
 necessary only when the changed object is selected by a deployed SSL/TLS configuration.
-The client cannot inspect that configuration. The service response reports
+Use operation 81 to see which objects a configuration references. The service response reports
 `warmRestartRequired` for every operation that can change TLS material, and reports
 `warmRestartScheduled` for operation 70. A failed or timed-out update may have partially
 applied changes; check the result before deciding whether to restart. B&R states that
@@ -213,7 +222,24 @@ also specifies a warm restart after TLS-material updates.
 For 43, 50, 51, and 52, a nonempty `-Name` takes precedence over `-Index`, even
 when the name consists only of digits. Indices are zero-based. In unattended mode,
 omitting both selects index 0. Interactive mode asks for name or index if neither was
-supplied. There is no "list all" operation; request individual indices as needed.
+supplied. Use operation 80 to list SSL configurations; certificate objects have no list
+operation, so request individual indices as needed. Operation 81 selects by `-SslConfigName`
+or `-Index` the same way.
+
+### SSL configurations
+
+Operations 82 and 83 send `-OwnCertificate`, `-PrivateKeyName`, the optional
+`-PrivateKeyPassword` of that key, `-SslVersion` (`1.2` or `1.3`), and the lists
+`-TrustedCertificates` and `-Crls`. A list is a string array or a comma-separated string,
+for example `-TrustedCertificates CaRoot,CaSub` or `-TrustedCertificates 'CaRoot, CaSub'`;
+at most 16 names of 255 bytes each. Names without an extension get `.cer` or `.crl`.
+CRLs require at least one trusted certificate when creating.
+
+For 83, every omitted input keeps the current value. Interactive prompts accept Enter to
+keep a value; `-` clears a list. Because ArSsl has no edit call, the PLC validates the
+merged result with the temporary name `CertWsSslValidate`, then deletes and recreates the
+configuration. Pass `-PrivateKeyPassword` again when the key is encrypted; it cannot be read
+back. 83 and 84 require `-AllowDelete` (or `YES` interactively).
 
 ### Subject, SAN, and generation inputs
 
@@ -259,7 +285,7 @@ action. `-OutFile` is explicitly rejected on non-export actions.
 | `-Username` | String | Stand-alone PLC login name; not sent with `-SessionUuid`. |
 | `-Password` | SecureString | Stand-alone login password; use `$credential.Password` or `Read-Host -AsSecureString`. |
 | `-SessionUuid` | String | Existing session token; only for the WsRbacAuthUpload implementation internally instancing CertWsLib. Not supported by stand-alone RunCertWs. |
-| `-Operation` | Integer; menu if omitted | One of the 25 operation numbers in section 4. Runs one action and exits. |
+| `-Operation` | Integer; menu if omitted | One of the 30 operation numbers in section 4. Runs one action and exits. |
 | `-CaCertificateFile` | String; default curl trust if omitted | Nonempty local PEM certificate/bundle path; `.pem` added if no extension. |
 | `-SkipCertificateCheck` | Switch; off | Disables TLS certificate verification, with warning. Test systems only. Cannot be combined with `-CaCertificateFile`. |
 | `-TimeoutSeconds` | Integer; 360 | curl overall request timeout, range 1 through 2147483647 seconds. Connection timeout is fixed at 10 seconds. Does not change the PLC timeout or cancel execution there. |
@@ -270,8 +296,8 @@ action. `-OutFile` is explicitly rejected on non-export actions.
 | Parameter | Type / default | Expected input and use |
 |---|---|---|
 | `-Name` | String | PLC certificate/CRL/CSR object name; defaults to `.cer`/`.crl`/`.csr` by operation, including detail lookup. |
-| `-PrivateKeyName` | String | PLC key object name; defaults to `.key` if no extension. |
-| `-PrivateKeyPassword` | SecureString; omitted | Optional generated/imported key password for 1/2/20 only. |
+| `-PrivateKeyName` | String | PLC key object name; defaults to `.key` if no extension. Also the SSL configuration key for 82/83. |
+| `-PrivateKeyPassword` | SecureString; omitted | Optional generated/imported key password for 1/2/20, or the SSL configuration key password for 82/83. |
 | `-CountryCode` | String; `AT` | Two-letter subject country, for 1/2/40. |
 | `-StateProvince` | String; omitted | Subject state/province, for 1/2/40. |
 | `-Locality` | String; omitted | Subject city/locality, for 1/2/40. |
@@ -283,7 +309,12 @@ action. `-OutFile` is explicitly rejected on non-export actions.
 | `-Ip` | String; omitted | IP subject alternative name, for 1/2/40; does not set PLC IP. |
 | `-EthIfName` | String; required for 60 | Runtime Ethernet interface name, maximum 80 UTF-8 bytes. |
 | `-Uri` | String; omitted | URI subject alternative name, for 1/2/40. |
-| `-Index` | UInt32; 0 | Detail index for 43/50/51/52, range 0 through 4294967295; name takes precedence. |
+| `-Index` | UInt32; 0 | Detail index for 43/50/51/52/81, range 0 through 4294967295; name takes precedence. |
+| `-SslConfigName` | String; required for 82-84 | SSL configuration name, at most 255 bytes; for 81 it takes precedence over `-Index`. |
+| `-OwnCertificate` | String; required for 82 | Own certificate presented by the SSL configuration; `.cer` added if no extension. |
+| `-SslVersion` | `1.2` or `1.3`; omitted | TLS version for 82/83. Omitted: TLS 1.2 on create, unchanged on modify. |
+| `-TrustedCertificates` | String array; omitted | Trusted-certificate names for 82/83; at most 16. `-` clears on 83. |
+| `-Crls` | String array; omitted | CRL names for 82/83; at most 16. `-` clears on 83. |
 | `-ValidTimeSeconds` | Integer; 31536000 | Self-signed certificate lifetime for 1/2; positive UInt32 range. |
 | `-KeySize` | Integer; 2 | 1=RSA1024, 2=RSA2048, 3=RSA4096; for 1/2. |
 | `-CsrKeySize` | Integer; 1 | 1=RSA2048, 2=RSA4096; for 40. |
@@ -297,7 +328,7 @@ action. `-OutFile` is explicitly rejected on non-export actions.
 | `-DataText` | String | Raw PEM certificate/CRL text for 10/13/23/30, not a path or pre-encoded Base64 blob. |
 | `-PrivateKeyText` | String | Raw PEM key text for 20/23, not a path or pre-encoded Base64 blob. |
 | `-OutFile` | String | Required local export path for 11/14/21/31/41; no default basename; extension defaults by operation (section 3). |
-| `-AllowDelete` | Switch; off | Preauthorizes replacement/deletion for 2/12/15/22/24/32/42. |
+| `-AllowDelete` | Switch; off | Preauthorizes replacement/deletion for 2/12/15/22/24/32/42 and SSL modify/delete 83/84. |
 | `-AllowPrivateKeyExport` | Switch; off | Preauthorizes private-key export for 21. |
 | `-ConfirmReboot` | Switch; off | Explicitly confirms operation 70. Does not override the PLC's disabled-by-default Maintenance mask. |
 | `-Force` | Switch; off | Preauthorizes overwriting an existing local export file only. Does not grant PLC deletion or key-export consent. |
@@ -318,6 +349,8 @@ The client checks UTF-8 byte lengths, which can differ from character counts:
   OrganizationUnit: at most 255 bytes each.
 - StateProvince, Locality, ContactEmail, DnsName, Ip, Uri: at most 513 bytes each.
 - EthIfName: at most 80 bytes.
+- SslConfigName, OwnCertificate: at most 255 bytes each; TrustedCertificates and Crls:
+  at most 16 entries of 255 bytes, at most 4200 bytes as a comma-separated list.
 - Certificate/CRL file or UTF-8 text: 1 through 16384 bytes.
 - Key file or UTF-8 text: 1 through 8192 bytes.
 - Total URL-encoded request body: at most 40959 bytes. Two individually valid imports
@@ -424,6 +457,30 @@ not happen automatically after any certificate operation. Before scheduling, ens
 machine is in a safe maintenance state and all function blocks writing to the user
 partition have completed; see the [B&R SYSreset documentation](https://help.br-automation.com/#/en/6/libraries/sys_lib/fbks/sysreset.html).
 
+### Manage SSL configurations
+
+```powershell
+# List and inspect
+(.\CertWsInterface.ps1 @connection -Operation 80 | ConvertFrom-Json).sslConfigurations
+.\CertWsInterface.ps1 @connection -Operation 81 -SslConfigName WebServerSsl
+
+# Create from objects already in the certificate store
+.\CertWsInterface.ps1 @connection -Operation 82 -SslConfigName WebServerSsl `
+    -OwnCertificate Machine -PrivateKeyName Machine -SslVersion 1.3 `
+    -TrustedCertificates CaRoot,CaSub -Crls CaRoot -NonInteractive
+
+# Change only the TLS version and clear the CRL list; then delete
+.\CertWsInterface.ps1 @connection -Operation 83 -SslConfigName WebServerSsl `
+    -SslVersion 1.2 -Crls - -AllowDelete -NonInteractive
+.\CertWsInterface.ps1 @connection -Operation 84 -SslConfigName WebServerSsl -AllowDelete
+```
+
+Operations 82-84 report `warmRestartRequired: true`: the web, FTP, and OPC UA servers use the
+changed configuration only after a warm restart (operation 70); SSL clients use it on their
+next connection. Whether runtime-created configurations survive a restart or a new transfer
+is not documented by B&R; verify on your target and keep the configuration in the project
+when it must be permanent.
+
 ### Read and process network information
 
 ```powershell
@@ -437,7 +494,8 @@ $result.network.ip
 
 Successful operations emit a JSON string on the success output stream, not an already
 parsed PowerShell object. Use `ConvertFrom-Json` to process it. Depending on the action,
-the response includes `certificate`, `crl`, `csr`, or `network`, as well as `status`,
+the response includes `certificate`, `crl`, `csr`, `network`, `sslConfigurations`,
+`sslConfiguration`, or `sslConfigName`, as well as `status`,
 `state`, `operation`, `warmRestartRequired`, `statusID`, `dataSize`, and `neededDataSize`.
 When `warmRestartRequired` is true, `warmRestartNote` explains that the changed material
 must be active in TLS configuration for the warm restart to be required. Operation 70

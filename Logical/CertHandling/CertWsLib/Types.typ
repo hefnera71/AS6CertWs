@@ -30,7 +30,12 @@ TYPE
 		CERT_OP_GET_TRUSTED_DETAILS := 51, (*Read third-party-certificate details by name or index*)
 		CERT_OP_GET_CRL_DETAILS := 52, (*Read CRL details by name or index*)
 		CERT_OP_GET_NETWORK_INFO := 60, (*Read interface hostname and IPv4 address*)
-		CERT_OP_WARM_RESTART := 70 (*Schedule an explicitly confirmed warm restart*)
+		CERT_OP_WARM_RESTART := 70, (*Schedule an explicitly confirmed warm restart*)
+		CERT_OP_SSL_LIST := 80, (*List the names of the SSL configurations on the target*)
+		CERT_OP_SSL_GET_DETAILS := 81, (*Read SSL-configuration details by name or index*)
+		CERT_OP_SSL_CREATE := 82, (*Create an SSL configuration*)
+		CERT_OP_SSL_MODIFY := 83, (*Validate and replace an existing SSL configuration*)
+		CERT_OP_SSL_DELETE := 84 (*Delete an SSL configuration*)
 	);
 
 	CertStateEnum :
@@ -73,6 +78,30 @@ TYPE
 		DnsName : STRING[513]; (*Subject alternative name DNS entries*)
 		IP : STRING[513]; (*Subject alternative name IP entries*)
 		EthIfName : STRING[80]; (*Ethernet interface device name for network information*)
+		Ssl : CertSslParametersType; (*SSL-configuration parameters for operations 80..84*)
+	END_STRUCT;
+
+	CertSslParametersType : STRUCT
+		ConfigName : STRING[255]; (*SSL-configuration name; empty selects Index for operation 81*)
+		OwnCertificate : STRING[255]; (*Own-certificate name in the certificate store*)
+		PrivateKeyName : STRING[255]; (*Private-key name of the own certificate*)
+		PrivateKeyPassword : STRING[255]; (*Private-key password; empty if the key is not encrypted*)
+		SslVersion : USINT; (*1 = TLS 1.2, 2 = TLS 1.3; 0 = TLS 1.2 on create, keep on modify*)
+		TrustedCertificates : STRING[4200]; (*Comma-separated trusted-certificate names; '-' clears on modify*)
+		Crls : STRING[4200]; (*Comma-separated CRL names; '-' clears on modify*)
+	END_STRUCT;
+
+	CertSslStatusType : STRUCT
+		Details : ArSslCfgDetailsType; (*Last SSL-configuration details*)
+		TrustedCertificates : ARRAY[0..15] OF STRING[255]; (*Trusted-certificate names of the configuration*)
+		TrustedCertificatesRead : UDINT; (*Valid entries in TrustedCertificates*)
+		Crls : ARRAY[0..15] OF STRING[255]; (*CRL names of the configuration*)
+		CrlsRead : UDINT; (*Valid entries in Crls*)
+		Ciphers : ARRAY[0..31] OF STRING[63]; (*Cipher suites of the configuration*)
+		CiphersRead : UDINT; (*Valid entries in Ciphers*)
+		ConfigNames : ARRAY[0..31] OF STRING[255]; (*SSL-configuration names from operation 80*)
+		ConfigCount : UDINT; (*Number of SSL configurations found by operation 80*)
+		Truncated : BOOL; (*More entries exist than the status arrays can hold*)
 	END_STRUCT;
 
 	CertNetworkInfoType : STRUCT
@@ -93,6 +122,7 @@ TYPE
 		CrlDetails : ArCertCRLDetailsType; (*Last certificate revocation list details*)
 		CsrDetails : ArCertCsrDetailsType; (*Last certificate signing request details*)
 		Network : CertNetworkInfoType; (*Completed network-information result*)
+		Ssl : CertSslStatusType; (*Completed SSL-configuration result*)
 	END_STRUCT;
 
 	CertDataType : STRUCT
@@ -109,6 +139,7 @@ TYPE
 		SigningRequest : DWORD; (*Certificate signing request: CERTWS_CSR_CREATE, _EXPORT, _DELETE, _DETAILS*)
 		Details : DWORD; (*Read-only details: CERTWS_DET_OWN, _TRUSTED, _CRL, _NETWORK*)
 		Maintenance : DWORD; (*Explicitly enabled maintenance operations; zero denies all*)
+		SslConfiguration : DWORD; (*SSL configurations: CERTWS_SSL_LIST, _DETAILS, _CREATE, _MODIFY, _DELETE*)
 	END_STRUCT;
 	CertWsStepEnum :
 	(
@@ -158,6 +189,11 @@ TYPE
 		ParamAllowDelete : STRING[10]; (*Delete confirmation*)
 		ParamAllowPrivateKeyExport : STRING[10]; (*Private-key export confirmation*)
 		ParamConfirmReboot : STRING[10]; (*Explicit warm-restart confirmation*)
+		ParamSslConfigName : STRING[256]; (*SSL-configuration name; extra byte detects overlength input*)
+		ParamOwnCertificate : STRING[256]; (*SSL own-certificate name; extra byte detects overlength input*)
+		ParamSslVersion : STRING[10]; (*SSL/TLS version selector*)
+		ParamTrustedCertificates : STRING[4201]; (*Comma-separated trusted-certificate names*)
+		ParamCrls : STRING[4201]; (*Comma-separated CRL names*)
 		ParamData : STRING[22000]; (*Base64 certificate/CRL import data*)
 		ParamPrivateKeyData : STRING[11000]; (*Base64 private-key import data*)
 		ParamUuid : STRING[36]; (*RbacAuthWs session token*)

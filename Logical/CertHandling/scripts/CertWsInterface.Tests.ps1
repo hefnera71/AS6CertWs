@@ -38,7 +38,7 @@ Describe 'CertWsLib PowerShell client' {
         $AllowDelete = $true
         $AllowPrivateKeyExport = $true
         foreach ($number in $operationNames.Keys) {
-            if ($number -in @(60,70)) { continue }
+            if ($number -in @(60,70,80,81,82,83,84)) { continue }
             $extension = '.cer'
             if ($number -in @(30,31,32,52)) { $extension = '.crl' }
             elseif ($number -in @(40,41,42,43)) { $extension = '.csr' }
@@ -114,7 +114,7 @@ Describe 'CertWsLib PowerShell client' {
             Should Be 'C:\directory.with.dots\'
     }
 
-    It 'maps all 25 operations to their request fields and preserves exported bytes' {
+    It 'maps all 30 operations to their request fields and preserves exported bytes' {
         $AllowDelete = $true
         $AllowPrivateKeyExport = $true
         foreach ($number in $operationNames.Keys) {
@@ -122,6 +122,7 @@ Describe 'CertWsLib PowerShell client' {
             $values = @{
                 Name = 'Machine.cer'; PrivateKeyName = 'Machine.key'; CommonName = 'plc.example.com'
                 DataText = 'certificate'; PrivateKeyText = 'key'; DnsName = 'plc.example.com'; EthIfName = 'IF2'
+                SslConfigName = 'WebSsl'; OwnCertificate = 'Machine.cer'
             }
             if ($number -in @(11,14,21,31,41)) { $values.OutFile = $script:testPath }
             $null = Invoke-CertOperation $number (Get-CertEndpoint) $values
@@ -149,8 +150,52 @@ Describe 'CertWsLib PowerShell client' {
                 $script:captured.confirmReboot | Should Be 'true'
                 $script:captured.ContainsKey('name') | Should Be $false
             }
+            if ($number -ge 80) {
+                $script:captured.ContainsKey('name') | Should Be $false
+                ($script:captured.ContainsKey('allowDelete')) | Should Be ($number -in @(83,84))
+            }
+            if ($number -in @(82,83,84)) { $script:captured.sslConfigName | Should Be 'WebSsl' }
+            if ($number -in @(82,83)) {
+                $script:captured.ownCertificate | Should Be 'Machine.cer'
+                $script:captured.privateKeyName | Should Be 'Machine.key'
+            }
         }
-        $script:requests | Should Be 25
+        $script:requests | Should Be 30
+    }
+
+    It 'normalizes SSL configuration lists and enforces SSL consent and limits before sending' {
+        $null = Invoke-CertOperation 82 (Get-CertEndpoint) @{
+            SslConfigName='WebSsl'; OwnCertificate='Web'; PrivateKeyName='Web'; SslVersion='1.3'
+            TrustedCertificates=@('CaRoot', 'CaSub.pem , Other'); Crls='CaRoot'
+        }
+        $script:captured.ownCertificate | Should Be 'Web.cer'
+        $script:captured.privateKeyName | Should Be 'Web.key'
+        $script:captured.sslVersion | Should Be '1.3'
+        $script:captured.trustedCertificates | Should Be 'CaRoot.cer,CaSub.pem,Other.cer'
+        $script:captured.crls | Should Be 'CaRoot.crl'
+        { Invoke-CertOperation 82 (Get-CertEndpoint) @{ SslConfigName='WebSsl'; OwnCertificate='Web'; PrivateKeyName='Web'; Crls='-' } } |
+            Should Throw 'empty entries'
+        { Invoke-CertOperation 82 (Get-CertEndpoint) @{ SslConfigName='WebSsl'; OwnCertificate='Web'; PrivateKeyName='Web'; Crls='CaRoot' } } |
+            Should Throw 'trusted certificate'
+        { Invoke-CertOperation 82 (Get-CertEndpoint) @{ SslConfigName='WebSsl'; OwnCertificate='Web'; PrivateKeyName='Web'; TrustedCertificates=(1..17 | ForEach-Object { "C$_" }) } } |
+            Should Throw '16'
+        { Invoke-CertOperation 82 (Get-CertEndpoint) @{ SslConfigName='WebSsl'; OwnCertificate='Web'; PrivateKeyName='Web'; TrustedCertificates='A,,B' } } |
+            Should Throw 'empty entries'
+        { Invoke-CertOperation 82 (Get-CertEndpoint) @{ SslConfigName='WebSsl'; PrivateKeyName='Web' } } | Should Throw 'OwnCertificate'
+        $script:requests | Should Be 1
+        $AllowDelete = $false
+        { Invoke-CertOperation 83 (Get-CertEndpoint) @{ SslConfigName='WebSsl' } } | Should Throw 'requires -AllowDelete'
+        { Invoke-CertOperation 84 (Get-CertEndpoint) @{ SslConfigName='WebSsl' } } | Should Throw 'requires -AllowDelete'
+        $script:requests | Should Be 1
+        $AllowDelete = $true
+        $null = Invoke-CertOperation 83 (Get-CertEndpoint) @{ SslConfigName='WebSsl'; Crls='-' }
+        $script:captured.crls | Should Be '-'
+        $script:captured.ContainsKey('ownCertificate') | Should Be $false
+        $script:captured.ContainsKey('trustedCertificates') | Should Be $false
+        $script:captured.allowDelete | Should Be 'true'
+        $null = Invoke-CertOperation 81 (Get-CertEndpoint) @{ Index=2 }
+        $script:captured.index | Should Be 2
+        $script:captured.ContainsKey('sslConfigName') | Should Be $false
     }
 
     It 'requires explicit PLC warm-restart confirmation before sending a request' {

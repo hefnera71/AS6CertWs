@@ -53,6 +53,8 @@ PROGRAM _INIT
 	// Revocation list    Revocation            CERTWS_CRL_IMPORT(30), _EXPORT(31), _DELETE(32)
 	// Signing request    SigningRequest        CERTWS_CSR_CREATE(40), _EXPORT(41), _DELETE(42), _DETAILS(43)
 	// Read-only details  Details               CERTWS_DET_OWN(50), _TRUSTED(51), _CRL(52), _NETWORK(60)
+	// SSL configuration  SslConfiguration      CERTWS_SSL_LIST(80), _DETAILS(81), _CREATE(82), _MODIFY(83), _DELETE(84); _READ = 80+81
+	// Maintenance        Maintenance           CERTWS_MNT_WARM_RESTART(70)
 	//
 	// Example (restrict to details and own-certificate export only):
 	//   RunCertWs_0.allowedOperations.Identity := 0;
@@ -66,6 +68,8 @@ PROGRAM _INIT
 	RunCertWs_0.allowedOperations.Revocation := CERTWS_CRL_ALL;
 	RunCertWs_0.allowedOperations.SigningRequest := CERTWS_CSR_ALL;
 	RunCertWs_0.allowedOperations.Details := CERTWS_DET_ALL;
+	(* SSL-configuration changes (82-84) affect TLS endpoints; reduce to CERTWS_SSL_READ when not needed. *)
+	RunCertWs_0.allowedOperations.SslConfiguration := CERTWS_SSL_ALL;
 	(* Maintenance operations remain disabled until an authorized project enables them explicitly. *)
 	RunCertWs_0.allowedOperations.Maintenance := 0;
 

@@ -95,6 +95,11 @@ FUNCTION_BLOCK CertWebservice
 			internal.ParamMode := '';
 			internal.ParamDataText := '';
 			internal.ParamPrivateKeyText := '';
+			internal.ParamSslConfigName := '';
+			internal.ParamOwnCertificate := '';
+			internal.ParamSslVersion := '';
+			internal.ParamTrustedCertificates := '';
+			internal.ParamCrls := '';
 
 			CertWsGetParam(ADR(internal.RequestBody), 'user', ADR(internal.ParamUser), SIZEOF(internal.ParamUser));
 			CertWsGetParam(ADR(internal.RequestBody), 'password', ADR(internal.ParamPassword), SIZEOF(internal.ParamPassword));
@@ -124,6 +129,11 @@ FUNCTION_BLOCK CertWebservice
 			CertWsGetParam(ADR(internal.RequestBody), 'privateKeyData', ADR(internal.ParamPrivateKeyData), SIZEOF(internal.ParamPrivateKeyData));
 			CertWsGetParam(ADR(internal.RequestBody), 'dataText', ADR(internal.ParamDataText), SIZEOF(internal.ParamDataText));
 			CertWsGetParam(ADR(internal.RequestBody), 'privateKeyText', ADR(internal.ParamPrivateKeyText), SIZEOF(internal.ParamPrivateKeyText));
+			CertWsGetParam(ADR(internal.RequestBody), 'sslConfigName', ADR(internal.ParamSslConfigName), SIZEOF(internal.ParamSslConfigName));
+			CertWsGetParam(ADR(internal.RequestBody), 'ownCertificate', ADR(internal.ParamOwnCertificate), SIZEOF(internal.ParamOwnCertificate));
+			CertWsGetParam(ADR(internal.RequestBody), 'sslVersion', ADR(internal.ParamSslVersion), SIZEOF(internal.ParamSslVersion));
+			CertWsGetParam(ADR(internal.RequestBody), 'trustedCertificates', ADR(internal.ParamTrustedCertificates), SIZEOF(internal.ParamTrustedCertificates));
+			CertWsGetParam(ADR(internal.RequestBody), 'crls', ADR(internal.ParamCrls), SIZEOF(internal.ParamCrls));
 			CertWsGetParam(ADR(internal.RequestUri), 'uuid', ADR(internal.ParamUuid), SIZEOF(internal.ParamUuid));
 			CertWsGetParam(ADR(internal.RequestUri), 'mode', ADR(internal.ParamMode), SIZEOF(internal.ParamMode));
 			brsmemset(ADR(internal.RequestBody), 0, SIZEOF(internal.RequestBody));
@@ -145,7 +155,9 @@ FUNCTION_BLOCK CertWebservice
 					brsstrcat(ADR(internal.ResponseData), ADR('&amp;mode=html">'));
 					brsstrcat(ADR(internal.ResponseData), ADR('<p><label>Operation <select name="operation">'));
 					brsstrcat(ADR(internal.ResponseData), ADR('<option value="60">60 - Read interface hostname and IPv4 address</option>'));
-					brsstrcat(ADR(internal.ResponseData), ADR('<option value="1" selected>1 - Generate self-signed identity</option><option value="2">2 - Replace self-signed identity</option><option value="10">10 - Import own certificate</option><option value="11">11 - Export own certificate</option><option value="12">12 - Delete own certificate</option><option value="13">13 - Import trusted certificate</option><option value="14">14 - Export trusted certificate</option><option value="15">15 - Delete trusted certificate</option><option value="20">20 - Import private key</option><option value="21">21 - Export private key</option><option value="22">22 - Delete private key</option><option value="23">23 - Import identity</option><option value="24">24 - Delete identity</option><option value="30">30 - Import CRL</option><option value="31">31 - Export CRL</option><option value="32">32 - Delete CRL</option><option value="40">40 - Create CSR</option><option value="41">41 - Export CSR</option><option value="42">42 - Delete CSR</option><option value="43">43 - CSR details</option><option value="50">50 - Own certificate details</option><option value="51">51 - Trusted certificate details</option><option value="52">52 - CRL details</option><option value="70">70 - Schedule PLC warm restart</option></select></label></p>'));
+					brsstrcat(ADR(internal.ResponseData), ADR('<option value="1" selected>1 - Generate self-signed identity</option><option value="2">2 - Replace self-signed identity</option><option value="10">10 - Import own certificate</option><option value="11">11 - Export own certificate</option><option value="12">12 - Delete own certificate</option><option value="13">13 - Import trusted certificate</option><option value="14">14 - Export trusted certificate</option><option value="15">15 - Delete trusted certificate</option><option value="20">20 - Import private key</option><option value="21">21 - Export private key</option><option value="22">22 - Delete private key</option><option value="23">23 - Import identity</option><option value="24">24 - Delete identity</option><option value="30">30 - Import CRL</option><option value="31">31 - Export CRL</option><option value="32">32 - Delete CRL</option><option value="40">40 - Create CSR</option><option value="41">41 - Export CSR</option><option value="42">42 - Delete CSR</option><option value="43">43 - CSR details</option><option value="50">50 - Own certificate details</option><option value="51">51 - Trusted certificate details</option><option value="52">52 - CRL details</option><option value="70">70 - Schedule PLC warm restart</option><option value="80">80 - List SSL configurations</option><option value="81">81 - SSL configuration details</option><option value="82">82 - Create SSL configuration</option><option value="83">83 - Modify SSL configuration</option><option value="84">84 - Delete SSL configuration</option></select></label></p>'));
+					brsstrcat(ADR(internal.ResponseData), ADR('<p><label>SSL configuration (80-84) <input name="sslConfigName" maxlength="255"></label> <label>Own certificate <input name="ownCertificate" maxlength="255"></label> <label>TLS version <select name="sslVersion"><option value="">default / keep</option><option value="1.2">TLS 1.2</option><option value="1.3">TLS 1.3</option></select></label></p>'));
+					brsstrcat(ADR(internal.ResponseData), ADR('<p><label>Trusted certificates (comma list, - clears) <input name="trustedCertificates" size="60" maxlength="4200"></label> <label>CRLs (comma list, - clears) <input name="crls" size="40" maxlength="4200"></label></p>'));
 					brsstrcat(ADR(internal.ResponseData), ADR('<p><label>Name <input name="name" maxlength="255"></label> <label>Private key name <input name="privateKeyName" maxlength="255"></label></p>'));
 					brsstrcat(ADR(internal.ResponseData), ADR('<p><label>Ethernet interface (operation 60) <input name="ethIfName" maxlength="80" placeholder="IF2"></label></p>'));
 					brsstrcat(ADR(internal.ResponseData), ADR('<p><label>Private key password <input type="password" name="privateKeyPassword" maxlength="255"></label></p>'));
@@ -241,7 +253,8 @@ FUNCTION_BLOCK CertWebservice
 					CERT_OP_IMPORT_TRUSTED, CERT_OP_DELETE_TRUSTED,
 					CERT_OP_IMPORT_PRIVATE_KEY, CERT_OP_DELETE_PRIVATE_KEY,
 					CERT_OP_IMPORT_IDENTITY, CERT_OP_DELETE_IDENTITY,
-					CERT_OP_IMPORT_CRL, CERT_OP_DELETE_CRL, CERT_OP_CREATE_CSR:
+					CERT_OP_IMPORT_CRL, CERT_OP_DELETE_CRL, CERT_OP_CREATE_CSR,
+					CERT_OP_SSL_CREATE, CERT_OP_SSL_MODIFY, CERT_OP_SSL_DELETE:
 						internal.WarmRestartRequired := TRUE;
 				END_CASE;
 				IF NOT CertWsOperationAllowed(brsatoi(ADR(internal.ParamOperation)), allowedOperations) THEN
@@ -261,6 +274,19 @@ FUNCTION_BLOCK CertWebservice
 				ELSIF (brsatoi(ADR(internal.ParamOperation)) = CERT_OP_GET_NETWORK_INFO) AND (brsstrlen(ADR(internal.ParamEthIfName)) > 80) THEN
 					internal.ResponseHeader.status := '400 Bad Request';
 					internal.ResponseData := '{"status":"error","reason":"ethIfName exceeds 80 bytes"}';
+					internal.Step := CERTWS_STEP_RESPOND;
+				ELSIF (brsstrlen(ADR(internal.ParamSslConfigName)) > 255) OR (brsstrlen(ADR(internal.ParamOwnCertificate)) > 255) THEN
+					internal.ResponseHeader.status := '400 Bad Request';
+					internal.ResponseData := '{"status":"error","reason":"sslConfigName or ownCertificate exceeds 255 bytes"}';
+					internal.Step := CERTWS_STEP_RESPOND;
+				ELSIF (brsstrlen(ADR(internal.ParamTrustedCertificates)) > 4200) OR (brsstrlen(ADR(internal.ParamCrls)) > 4200) THEN
+					internal.ResponseHeader.status := '400 Bad Request';
+					internal.ResponseData := '{"status":"error","reason":"trustedCertificates or crls exceeds 4200 bytes"}';
+					internal.Step := CERTWS_STEP_RESPOND;
+				ELSIF (internal.ParamSslVersion <> '') AND (internal.ParamSslVersion <> '0') AND (internal.ParamSslVersion <> '1')
+					AND (internal.ParamSslVersion <> '1.2') AND (internal.ParamSslVersion <> '2') AND (internal.ParamSslVersion <> '1.3') THEN
+					internal.ResponseHeader.status := '400 Bad Request';
+					internal.ResponseData := '{"status":"error","reason":"sslVersion must be 1.2 or 1.3"}';
 					internal.Step := CERTWS_STEP_RESPOND;
 				ELSIF (brsatoi(ADR(internal.ParamOperation)) = CERT_OP_WARM_RESTART)
 					AND (internal.ParamConfirmReboot <> 'true') AND (internal.ParamConfirmReboot <> '1') THEN
@@ -292,6 +318,17 @@ FUNCTION_BLOCK CertWebservice
 					CertParameters.Name := internal.ParamName;
 					CertParameters.PrivateKeyName := internal.ParamPrivateKeyName;
 					CertParameters.PrivateKeyPassword := internal.ParamPrivateKeyPassword;
+					CertParameters.Ssl.ConfigName := internal.ParamSslConfigName;
+					CertParameters.Ssl.OwnCertificate := internal.ParamOwnCertificate;
+					CertParameters.Ssl.PrivateKeyName := internal.ParamPrivateKeyName;
+					CertParameters.Ssl.PrivateKeyPassword := internal.ParamPrivateKeyPassword;
+					CertParameters.Ssl.TrustedCertificates := internal.ParamTrustedCertificates;
+					CertParameters.Ssl.Crls := internal.ParamCrls;
+					IF (internal.ParamSslVersion = '1') OR (internal.ParamSslVersion = '1.2') THEN
+						CertParameters.Ssl.SslVersion := 1;
+					ELSIF (internal.ParamSslVersion = '2') OR (internal.ParamSslVersion = '1.3') THEN
+						CertParameters.Ssl.SslVersion := 2;
+					END_IF;
 					IF internal.ParamCountryCode <> '' THEN
 						CertParameters.CountryCode := internal.ParamCountryCode;
 					END_IF;
@@ -407,7 +444,9 @@ FUNCTION_BLOCK CertWebservice
 					END_IF;
 					CertWsJsonAddDint(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'state', CertStatus.State, FALSE);
 					CertWsJsonAddDint(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'operation', CertStatus.Operation, FALSE);
-					IF internal.WarmRestartRequired THEN
+					IF internal.WarmRestartRequired AND (CertStatus.Operation >= CERT_OP_SSL_CREATE) AND (CertStatus.Operation <= CERT_OP_SSL_DELETE) THEN
+						brsstrcat(ADR(internal.ResponseData), ADR(',"warmRestartRequired":true,"warmRestartNote":"SSL clients use the changed configuration on their next connection; web, FTP and OPC UA servers apply it only after a warm restart."'));
+					ELSIF internal.WarmRestartRequired THEN
 						brsstrcat(ADR(internal.ResponseData), ADR(',"warmRestartRequired":true,"warmRestartNote":"Warm restart required if changed material is referenced by an active TLS/SSL configuration."'));
 					ELSE
 						brsstrcat(ADR(internal.ResponseData), ADR(',"warmRestartRequired":false'));
@@ -471,6 +510,43 @@ FUNCTION_BLOCK CertWebservice
 						CertWsJsonAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'ip', CertStatus.Network.IP, FALSE);
 						brsstrcat(ADR(internal.ResponseData), ADR('}'));
 					END_IF;
+					IF (CertStatus.State = CERT_STATE_DONE) AND (CertStatus.Operation = CERT_OP_SSL_LIST) THEN
+						CertWsJsonAddStringList(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'sslConfigurations',
+							ADR(CertStatus.Ssl.ConfigNames), MIN(CertStatus.Ssl.ConfigCount, CERTWS_SSL_MAX_CONFIGS), SIZEOF(CertStatus.Ssl.ConfigNames[0]));
+						CertWsJsonAddDint(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'sslConfigurationCount', UDINT_TO_DINT(CertStatus.Ssl.ConfigCount), FALSE);
+						IF CertStatus.Ssl.Truncated THEN
+							brsstrcat(ADR(internal.ResponseData), ADR(',"truncated":true'));
+						ELSE
+							brsstrcat(ADR(internal.ResponseData), ADR(',"truncated":false'));
+						END_IF;
+					END_IF;
+					IF (CertStatus.State = CERT_STATE_DONE) AND (CertStatus.Operation = CERT_OP_SSL_GET_DETAILS) THEN
+						brsstrcat(ADR(internal.ResponseData), ADR(',"sslConfiguration":{'));
+						CertWsJsonAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'name', CertStatus.Ssl.Details.Name, TRUE);
+						CertWsJsonAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'ownCertificate', CertStatus.Ssl.Details.OwnCertificate.Certificate, FALSE);
+						IF CertStatus.Ssl.Details.SslVersion = arSSL_TLS_1_3 THEN
+							brsstrcat(ADR(internal.ResponseData), ADR(',"sslVersion":"1.3"'));
+						ELSE
+							brsstrcat(ADR(internal.ResponseData), ADR(',"sslVersion":"1.2"'));
+						END_IF;
+						CertWsJsonAddDint(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'cipherCount', UDINT_TO_DINT(CertStatus.Ssl.Details.CipherCount), FALSE);
+						CertWsJsonAddDint(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'trustedCertificateCount', UDINT_TO_DINT(CertStatus.Ssl.Details.TrustedCertificateCount), FALSE);
+						CertWsJsonAddDint(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'crlCount', UDINT_TO_DINT(CertStatus.Ssl.Details.CRLCount), FALSE);
+						CertWsJsonAddStringList(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'trustedCertificates',
+							ADR(CertStatus.Ssl.TrustedCertificates), CertStatus.Ssl.TrustedCertificatesRead, SIZEOF(CertStatus.Ssl.TrustedCertificates[0]));
+						CertWsJsonAddStringList(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'crls',
+							ADR(CertStatus.Ssl.Crls), CertStatus.Ssl.CrlsRead, SIZEOF(CertStatus.Ssl.Crls[0]));
+						CertWsJsonAddStringList(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'ciphers',
+							ADR(CertStatus.Ssl.Ciphers), CertStatus.Ssl.CiphersRead, SIZEOF(CertStatus.Ssl.Ciphers[0]));
+						IF CertStatus.Ssl.Truncated THEN
+							brsstrcat(ADR(internal.ResponseData), ADR(',"truncated":true}'));
+						ELSE
+							brsstrcat(ADR(internal.ResponseData), ADR(',"truncated":false}'));
+						END_IF;
+					END_IF;
+					IF (CertStatus.Operation >= CERT_OP_SSL_CREATE) AND (CertStatus.Operation <= CERT_OP_SSL_DELETE) THEN
+						CertWsJsonAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'sslConfigName', CertParameters.Ssl.ConfigName, FALSE);
+					END_IF;
 					brsstrcat(ADR(internal.ResponseData), ADR('}'));
 
 					IF enableHtmlMode AND (internal.ParamMode = 'html') THEN
@@ -494,7 +570,9 @@ FUNCTION_BLOCK CertWebservice
 							CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Operation:', internal.EncodedData);
 							brsitoa(CertStatus.StatusID, ADR(internal.EncodedData));
 							CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Runtime status:', internal.EncodedData);
-							IF internal.WarmRestartRequired THEN
+							IF internal.WarmRestartRequired AND (CertStatus.Operation >= CERT_OP_SSL_CREATE) AND (CertStatus.Operation <= CERT_OP_SSL_DELETE) THEN
+								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Warm restart:', 'SSL clients use the changed configuration on their next connection; web, FTP and OPC UA servers apply it only after a warm restart.');
+							ELSIF internal.WarmRestartRequired THEN
 								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Warm restart:', 'Required if changed material is referenced by an active TLS/SSL configuration.');
 							ELSE
 								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Warm restart:', 'Not required for this action.');
@@ -524,6 +602,44 @@ FUNCTION_BLOCK CertWebservice
 								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Name:', CertStatus.CrlDetails.Name);
 								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Issuer:', CertStatus.CrlDetails.Issuer);
 								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'CRL number:', CertStatus.CrlDetails.CRLNumber);
+							END_IF;
+							IF (CertStatus.State = CERT_STATE_DONE) AND (CertStatus.Operation = CERT_OP_SSL_LIST) THEN
+								brsstrcat(ADR(internal.ResponseData), ADR('<h3>SSL configurations</h3>'));
+								brsitoa(UDINT_TO_DINT(CertStatus.Ssl.ConfigCount), ADR(internal.EncodedData));
+								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Count:', internal.EncodedData);
+								FOR i := 0 TO CERTWS_SSL_MAX_CONFIGS - 1 DO
+									IF i < CertStatus.Ssl.ConfigCount THEN
+										CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Name:', CertStatus.Ssl.ConfigNames[i]);
+									END_IF;
+								END_FOR;
+							END_IF;
+							IF (CertStatus.State = CERT_STATE_DONE) AND (CertStatus.Operation = CERT_OP_SSL_GET_DETAILS) THEN
+								brsstrcat(ADR(internal.ResponseData), ADR('<h3>SSL configuration</h3>'));
+								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Name:', CertStatus.Ssl.Details.Name);
+								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Own certificate:', CertStatus.Ssl.Details.OwnCertificate.Certificate);
+								IF CertStatus.Ssl.Details.SslVersion = arSSL_TLS_1_3 THEN
+									CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'TLS version:', '1.3');
+								ELSE
+									CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'TLS version:', '1.2');
+								END_IF;
+								FOR i := 0 TO CERTWS_SSL_MAX_LIST - 1 DO
+									IF i < CertStatus.Ssl.TrustedCertificatesRead THEN
+										CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Trusted certificate:', CertStatus.Ssl.TrustedCertificates[i]);
+									END_IF;
+								END_FOR;
+								FOR i := 0 TO CERTWS_SSL_MAX_LIST - 1 DO
+									IF i < CertStatus.Ssl.CrlsRead THEN
+										CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'CRL:', CertStatus.Ssl.Crls[i]);
+									END_IF;
+								END_FOR;
+								FOR i := 0 TO CERTWS_SSL_MAX_CIPHERS - 1 DO
+									IF i < CertStatus.Ssl.CiphersRead THEN
+										CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Cipher:', CertStatus.Ssl.Ciphers[i]);
+									END_IF;
+								END_FOR;
+							END_IF;
+							IF (CertStatus.State = CERT_STATE_DONE) AND (CertStatus.Operation >= CERT_OP_SSL_LIST) AND (CertStatus.Operation <= CERT_OP_SSL_GET_DETAILS) AND CertStatus.Ssl.Truncated THEN
+								CertWsHtmlAddString(ADR(internal.ResponseData), SIZEOF(internal.ResponseData), 'Note:', 'Result truncated; more entries exist than can be shown.');
 							END_IF;
 							brsstrcat(ADR(internal.ResponseData), ADR('<p><a href="/'));
 							brsstrcat(ADR(internal.ResponseData), ADR(serviceName));

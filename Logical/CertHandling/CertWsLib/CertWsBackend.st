@@ -16,6 +16,7 @@ FUNCTION_BLOCK CertWsBackend
 			brsmemset(ADR(CertStatus.CrlDetails), 0, SIZEOF(CertStatus.CrlDetails));
 			brsmemset(ADR(CertStatus.CsrDetails), 0, SIZEOF(CertStatus.CsrDetails));
 			brsmemset(ADR(CertStatus.Network), 0, SIZEOF(CertStatus.Network));
+			brsmemset(ADR(CertStatus.Ssl), 0, SIZEOF(CertStatus.Ssl));
 		END_IF;
 	END_IF;
 
@@ -88,8 +89,19 @@ FUNCTION_BLOCK CertWsBackend
 							CertStatus.Reason := 'Certificate and private-key names are required';
 						END_IF;
 					CERT_OP_GET_OWN_DETAILS, CERT_OP_GET_TRUSTED_DETAILS,
-					CERT_OP_GET_CRL_DETAILS, CERT_OP_GET_CSR_DETAILS:
+					CERT_OP_GET_CRL_DETAILS, CERT_OP_GET_CSR_DETAILS,
+					CERT_OP_SSL_LIST, CERT_OP_SSL_GET_DETAILS:
 						(* An empty name deliberately selects the index-based lookup. *)
+					CERT_OP_SSL_CREATE:
+						IF CertParameters.Ssl.ConfigName = '' THEN
+							CertStatus.Reason := 'SslConfigName is required';
+						ELSIF (CertParameters.Ssl.OwnCertificate = '') OR (CertParameters.Ssl.PrivateKeyName = '') THEN
+							CertStatus.Reason := 'Own certificate and private-key names are required';
+						END_IF;
+					CERT_OP_SSL_MODIFY, CERT_OP_SSL_DELETE:
+						IF CertParameters.Ssl.ConfigName = '' THEN
+							CertStatus.Reason := 'SslConfigName is required';
+						END_IF;
 					CERT_OP_EXPORT_OWN, CERT_OP_DELETE_OWN, CERT_OP_EXPORT_TRUSTED,
 					CERT_OP_DELETE_TRUSTED, CERT_OP_EXPORT_CRL, CERT_OP_DELETE_CRL,
 					CERT_OP_EXPORT_CSR, CERT_OP_DELETE_CSR:
@@ -104,9 +116,26 @@ FUNCTION_BLOCK CertWsBackend
 				CASE CertCommand.Operation OF
 					CERT_OP_REPLACE_SELF_SIGNED, CERT_OP_DELETE_OWN, CERT_OP_DELETE_TRUSTED,
 					CERT_OP_DELETE_PRIVATE_KEY, CERT_OP_DELETE_IDENTITY, CERT_OP_DELETE_CRL,
-					CERT_OP_DELETE_CSR:
+					CERT_OP_DELETE_CSR, CERT_OP_SSL_MODIFY, CERT_OP_SSL_DELETE:
 						IF NOT CertParameters.AllowDelete THEN
 							CertStatus.Reason := 'AllowDelete must be TRUE for this operation';
+						END_IF;
+				END_CASE;
+				CASE CertCommand.Operation OF
+					CERT_OP_SSL_CREATE, CERT_OP_SSL_MODIFY, CERT_OP_SSL_DELETE:
+						IF CertParameters.Ssl.ConfigName = CERTWS_SSL_VALIDATION_NAME THEN
+							CertStatus.Reason := 'SslConfigName is reserved for modify validation';
+						ELSIF CertParameters.Ssl.SslVersion > 2 THEN
+							CertStatus.Reason := 'SslVersion must be 0 (default), 1 (TLS 1.2) or 2 (TLS 1.3)';
+						ELSIF (CertParameters.Ssl.TrustedCertificates <> '-')
+							AND (CertWsSplitList(ADR(CertParameters.Ssl.TrustedCertificates), 0, CERTWS_SSL_MAX_LIST) < 0) THEN
+							CertStatus.Reason := 'trustedCertificates must list at most 16 non-empty names of up to 255 bytes';
+						ELSIF (CertParameters.Ssl.Crls <> '-')
+							AND (CertWsSplitList(ADR(CertParameters.Ssl.Crls), 0, CERTWS_SSL_MAX_LIST) < 0) THEN
+							CertStatus.Reason := 'crls must list at most 16 non-empty names of up to 255 bytes';
+						ELSIF (CertCommand.Operation = CERT_OP_SSL_CREATE) AND (CertParameters.Ssl.Crls <> '') AND (CertParameters.Ssl.Crls <> '-')
+							AND ((CertParameters.Ssl.TrustedCertificates = '') OR (CertParameters.Ssl.TrustedCertificates = '-')) THEN
+							CertStatus.Reason := 'CRLs require at least one trusted certificate';
 						END_IF;
 				END_CASE;
 				IF (CertCommand.Operation = CERT_OP_EXPORT_PRIVATE_KEY) AND NOT CertParameters.AllowPrivateKeyExport THEN
@@ -155,6 +184,7 @@ FUNCTION_BLOCK CertWsBackend
 			Internal.Fb.CsrExport.Execute := FALSE;
 			Internal.Fb.CsrDetails.Execute := FALSE;
 			Internal.Fb.CsrDelete.Execute := FALSE;
+			Internal.SslBackend.Execute := FALSE;
 			Internal.Fb.ImportOwn.Name := Internal.Parameters.Name;
 			Internal.Fb.ImportOwn.Data := ADR(CertData.Input);
 			Internal.Fb.ImportOwn.DataSize := Internal.Parameters.InputSize;
@@ -250,6 +280,16 @@ FUNCTION_BLOCK CertWsBackend
 								CertStatus.Reason := 'Reading the interface IPv4 address failed';
 							END_IF;
 					END_CASE;
+				CERT_OP_SSL_LIST, CERT_OP_SSL_GET_DETAILS, CERT_OP_SSL_CREATE,
+				CERT_OP_SSL_MODIFY, CERT_OP_SSL_DELETE:
+					Internal.SslBackend.Execute := TRUE;
+					IF Internal.SslBackend.Done THEN
+						Internal.Finished := TRUE;
+					ELSIF Internal.SslBackend.Error THEN
+						Internal.Failed := TRUE;
+						Internal.StatusID := Internal.SslBackend.StatusID;
+						CertStatus.Reason := Internal.SslBackend.Reason;
+					END_IF;
 				CERT_OP_GENERATE_SELF_SIGNED:
 					Internal.Fb.Generate.Execute := TRUE;
 					IF Internal.Fb.Generate.Done THEN
@@ -522,6 +562,7 @@ FUNCTION_BLOCK CertWsBackend
 				Internal.Fb.CsrExport.Execute := FALSE;
 				Internal.Fb.CsrDetails.Execute := FALSE;
 				Internal.Fb.CsrDelete.Execute := FALSE;
+				Internal.SslBackend.Execute := FALSE;
 				CertStatus.State := CERT_STATE_DONE;
 				CertStatus.StatusID := 0;
 				Internal.State := CERT_STATE_DONE;
@@ -546,6 +587,7 @@ FUNCTION_BLOCK CertWsBackend
 				Internal.Fb.CsrExport.Execute := FALSE;
 				Internal.Fb.CsrDetails.Execute := FALSE;
 				Internal.Fb.CsrDelete.Execute := FALSE;
+				Internal.SslBackend.Execute := FALSE;
 				CertStatus.State := CERT_STATE_ERROR;
 				CertStatus.StatusID := Internal.StatusID;
 				Internal.State := CERT_STATE_ERROR;
@@ -572,6 +614,7 @@ FUNCTION_BLOCK CertWsBackend
 			Internal.Fb.CsrExport.Execute := FALSE;
 			Internal.Fb.CsrDetails.Execute := FALSE;
 			Internal.Fb.CsrDelete.Execute := FALSE;
+			Internal.SslBackend.Execute := FALSE;
 			IF CertStatus.State = CERT_STATE_IDLE THEN
 				Internal.State := CERT_STATE_IDLE;
 			END_IF;
@@ -608,5 +651,7 @@ FUNCTION_BLOCK CertWsBackend
 	Internal.Fb.CsrExport();
 	Internal.Fb.CsrDetails();
 	Internal.Fb.CsrDelete();
+	Internal.SslBackend(Operation := Internal.ActiveOperation, Index := Internal.Parameters.Index,
+		Parameters := Internal.Parameters.Ssl, Status := CertStatus.Ssl);
 
 END_FUNCTION_BLOCK

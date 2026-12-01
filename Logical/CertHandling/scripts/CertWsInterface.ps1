@@ -20,6 +20,8 @@ See CertWsInterface.UserGuide.md for parameters and examples.
 .\CertWsInterface.ps1 -PlcAddress plc.example.com -Username maint -Operation 60 -EthIfName IF2
 .EXAMPLE
 .\CertWsInterface.ps1 -PlcAddress plc.example.com -Username maint -Operation 70 -ConfirmReboot
+.EXAMPLE
+.\CertWsInterface.ps1 -PlcAddress plc.example.com -Username maint -Operation 82 -SslConfigName WebSsl -OwnCertificate web -PrivateKeyName web -SslVersion 1.3
 #>
 [CmdletBinding()]
 param(
@@ -28,7 +30,7 @@ param(
     [string]$Username,
     [securestring]$Password,
     [string]$SessionUuid,
-    [ValidateSet(1,2,10,11,12,13,14,15,20,21,22,23,24,30,31,32,40,41,42,43,50,51,52,60,70)]
+    [ValidateSet(1,2,10,11,12,13,14,15,20,21,22,23,24,30,31,32,40,41,42,43,50,51,52,60,70,80,81,82,83,84)]
     [int]$Operation,
     [string]$Name,
     [string]$PrivateKeyName,
@@ -44,6 +46,11 @@ param(
     [string]$Ip,
     [string]$EthIfName,
     [string]$Uri,
+    [string]$SslConfigName,
+    [string]$OwnCertificate,
+    [ValidateSet('1.2','1.3')][string]$SslVersion,
+    [string[]]$TrustedCertificates,
+    [string[]]$Crls,
     [uint32]$Index = 0,
     [ValidateRange(1,4294967295)][long]$ValidTimeSeconds = 31536000,
     [ValidateSet(1,2,3)][int]$KeySize = 2,
@@ -75,6 +82,8 @@ $operationNames = [ordered]@{
     51 = 'Trusted certificate: details'; 52 = 'Revocation list: details'
     60 = 'Network: read interface DNS hostname and IPv4 address'
     70 = 'Maintenance: schedule PLC warm restart'
+    80 = 'SSL configuration: list'; 81 = 'SSL configuration: details'
+    82 = 'SSL configuration: create'; 83 = 'SSL configuration: modify'; 84 = 'SSL configuration: delete'
 }
 $initialValues = @{}
 foreach ($key in $PSBoundParameters.Keys) { $initialValues[$key] = $PSBoundParameters[$key] }
@@ -174,6 +183,20 @@ function Add-CertImport {
     }
 }
 
+function ConvertTo-CertSslList {
+    param([object]$Value, [string]$Label, [string]$Extension, [switch]$AllowClear)
+    $entries = @(@($Value) | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() })
+    if ($AllowClear -and $entries.Count -eq 1 -and $entries[0] -eq '-') { return '-' }
+    if ($entries.Count -gt 16) { throw "$Label accepts at most 16 entries." }
+    $names = foreach ($entry in $entries) {
+        if ($entry -eq '' -or $entry -eq '-') { throw "$Label must not contain empty entries or '-' together with names." }
+        $entry = Add-CertDefaultExtension $entry $Extension
+        if ([Text.Encoding]::UTF8.GetByteCount($entry) -gt 255) { throw "$Label entry '$entry' exceeds 255 bytes." }
+        $entry
+    }
+    return ($names -join ',')
+}
+
 function Invoke-CertForm {
     param([string]$Endpoint, [hashtable]$Fields)
     $pairs = foreach ($key in $Fields.Keys) {
@@ -229,10 +252,53 @@ function Invoke-CertOperation {
         if ($Values.Name) { $fields.name = $Values.Name }
         elseif ($Values.Index) { $fields.index = [uint32]::Parse([string]$Values.Index) }
         else { $fields.index = 0 }
-    } elseif ($Number -notin @(20,21,22,70)) {
+    } elseif ($Number -eq 81) {
+        if (-not $Values.ContainsKey('SslConfigName') -and -not $Values.ContainsKey('Index') -and -not $NonInteractive) {
+            $Values.SslConfigName = Read-Host 'SslConfigName (Enter to look up by zero-based index)'
+            if (-not $Values.SslConfigName) { $Values.Index = Read-Host 'Index [0]' }
+        }
+        if ($Values.SslConfigName) { $fields.sslConfigName = $Values.SslConfigName }
+        elseif ($Values.Index) { $fields.index = [uint32]::Parse([string]$Values.Index) }
+        else { $fields.index = 0 }
+    } elseif ($Number -in @(82,83,84)) {
+        $fields.sslConfigName = Read-CertValue 'SslConfigName (PLC SSL configuration name)' $Values.SslConfigName
+        if ([string]::IsNullOrWhiteSpace($fields.sslConfigName)) { throw 'SslConfigName must not be blank.' }
+    } elseif ($Number -notin @(20,21,22,70,80)) {
         $fields.name = Read-CertValue "Name (PLC object name; default extension $extension)" $Values.Name
     }
     if ($fields.ContainsKey('name')) { $fields.name = Add-CertDefaultExtension $fields.name $extension }
+    if ($Number -in @(82,83)) {
+        $keep = $Number -eq 83
+        $hint = ''
+        if ($keep) { $hint = '; Enter keeps current' }
+        $own = Read-CertValue "OwnCertificate (PLC certificate name; default extension .cer$hint)" $Values.OwnCertificate -Optional:$keep
+        if ($own) { $fields.ownCertificate = Add-CertDefaultExtension $own '.cer' }
+        $keyName = Read-CertValue "PrivateKeyName (PLC key name; default extension .key$hint)" $Values.PrivateKeyName -Optional:$keep
+        if ($keyName) { $fields.privateKeyName = Add-CertDefaultExtension $keyName '.key' }
+        $secret = Read-CertValue 'PrivateKeyPassword (optional)' $Values.PrivateKeyPassword -Optional -Secret
+        if ($null -ne $secret -and $secret.Length -gt 0) { $fields.privateKeyPassword = ConvertFrom-CertSecret $secret }
+        $version = $Values.SslVersion
+        if (-not $Values.ContainsKey('SslVersion') -and -not $NonInteractive) {
+            $version = Read-Host "SslVersion (1.2 or 1.3; Enter for $(if ($keep) { 'current' } else { 'default 1.2' }))"
+        }
+        if ($version) {
+            if ("$version" -notin @('1.2','1.3')) { throw 'SslVersion must be 1.2 or 1.3.' }
+            $fields.sslVersion = "$version"
+        }
+        $listHint = 'comma-separated, optional'
+        if ($keep) { $listHint = 'comma-separated; Enter keeps current, - clears' }
+        foreach ($list in @(@{ Key = 'TrustedCertificates'; Field = 'trustedCertificates'; Ext = '.cer' },
+                            @{ Key = 'Crls'; Field = 'crls'; Ext = '.crl' })) {
+            $value = $Values[$list.Key]
+            if (-not $Values.ContainsKey($list.Key) -and -not $NonInteractive) { $value = Read-Host "$($list.Key) ($listHint)" }
+            if ($null -ne $value -and "$value" -ne '') {
+                $fields[$list.Field] = ConvertTo-CertSslList $value $list.Key $list.Ext -AllowClear:$keep
+            }
+        }
+        if (-not $keep -and $fields.crls -and -not $fields.trustedCertificates) {
+            throw 'Crls require at least one trusted certificate.'
+        }
+    }
     if ($Number -in @(1,2,20,21,22,23,24,40)) {
         $keyName = Read-CertValue 'PrivateKeyName (PLC key name; default extension .key)' $Values.PrivateKeyName
         $fields.privateKeyName = Add-CertDefaultExtension $keyName '.key'
@@ -288,6 +354,10 @@ function Invoke-CertOperation {
         Confirm-CertAction "Delete/replace PLC object '$($fields.name) $($fields.privateKeyName)'?" ([bool]$AllowDelete) 'AllowDelete'
         $fields.allowDelete = 'true'
     }
+    if ($Number -in @(83,84)) {
+        Confirm-CertAction "Delete/replace SSL configuration '$($fields.sslConfigName)'? TLS endpoints using it are affected." ([bool]$AllowDelete) 'AllowDelete'
+        $fields.allowDelete = 'true'
+    }
     if ($Number -eq 21) {
         Confirm-CertAction 'Export a PRIVATE KEY? Protect the resulting file.' ([bool]$AllowPrivateKeyExport) 'AllowPrivateKeyExport'
         $fields.allowPrivateKeyExport = 'true'
@@ -298,7 +368,8 @@ function Invoke-CertOperation {
     }
     $limits = @{ name=255; privateKeyName=255; privateKeyPassword=255; commonName=255
         organization=255; organizationUnit=255; countryCode=9; stateProvince=513
-        locality=513; contactEmail=513; dnsName=513; ip=513; uri=513; ethIfName=80 }
+        locality=513; contactEmail=513; dnsName=513; ip=513; uri=513; ethIfName=80
+        sslConfigName=255; ownCertificate=255; trustedCertificates=4200; crls=4200 }
     foreach ($key in $limits.Keys) {
         if ($fields.ContainsKey($key) -and [Text.Encoding]::UTF8.GetByteCount([string]$fields[$key]) -gt $limits[$key]) {
             throw "$key exceeds the PLC field limit ($($limits[$key]) bytes)."

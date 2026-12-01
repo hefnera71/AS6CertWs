@@ -10,9 +10,12 @@
     <File Description="Configuration, operations and integration guide">CertWsLibUserGuide.md</File>
     <File>CertWebservice.st</File>
     <File>CertWsBackend.st</File>
+    <File>CertWsSslBackend.st</File>
+    <File>CertWsSplitList.st</File>
     <File>CertWsGetParam.st</File>
     <File>CertWsJsonEscape.st</File>
     <File>CertWsJsonAddString.st</File>
+    <File>CertWsJsonAddStringList.st</File>
     <File>CertWsJsonAddDint.st</File>
     <File>CertWsJsonAddDate.st</File>
     <File>CertWsOperationAllowed.st</File>
@@ -22,6 +25,7 @@
   </Files>
   <Dependencies>
     <Dependency ObjectName="ArCert" />
+    <Dependency ObjectName="ArSsl" />
     <Dependency ObjectName="AsARCfg" />
     <Dependency ObjectName="ArUser" />
     <Dependency ObjectName="ArEventLog" />
