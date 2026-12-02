@@ -2,6 +2,8 @@
 
 Stand-alone B&R Automation Studio 6 example for administering controller certificates
 and TLS/SSL configurations over HTTPS.
+It's intended to realize script-based certificate handling on the PLC, for example to connect to a own CA infrastructure.
+Beside the AR library implementation, a powershell script (also for interactive use) is included.
 
 **Development example, not a production-ready security configuration.** Review the
 code, TLS setup, users, roles, firewall and operation permissions before deployment.
@@ -11,8 +13,7 @@ code, TLS setup, users, roles, firewall and operation permissions before deploym
 
 ## Current architecture
 
-- Project: [AS6CertWs.apj](AS6CertWs.apj), target `Config1 / X20CP1684`.
-- [RunCertWs](Logical/CertHandling/RunCertWs) is the only application task,
+- RunCertWs(is the only application task,
   currently assigned to **Cyclic#8** in [Cpu.sw](Physical/Config1/X20CP1684/Cpu.sw).
 - Each `CertWebservice` instance owns its HTTP interface and asynchronous ArCert/ArSsl
   backend. No separate certificate-executor task or shared application globals are needed.
@@ -131,8 +132,6 @@ before use with `RunCertWs`; they are not the current mocked client regression s
 
 ## Project resources
 
-- [CertHandling package](Logical/CertHandling/Package.pkg)
-- [CertWsLib library](Logical/CertHandling/CertWsLib/IEC.lby)
 - [Library and HTTP interface guide](Logical/CertHandling/CertWsLib/CertWsLibUserGuide.md)
 - [PowerShell client guide](Logical/CertHandling/scripts/CertWsInterface.UserGuide.md)
 - [Client regression tests](Logical/CertHandling/scripts/CertWsInterface.Tests.ps1)
