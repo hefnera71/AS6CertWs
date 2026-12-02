@@ -10,7 +10,8 @@ Requirements:
 
 - PowerShell 5.1 or later and `curl.exe` available on PATH.
 - A running, cyclically called CertWsLib webservice instance with HTTPS configured.
-- An authorized PLC user, or an existing authenticated RbacAuthWs session.
+- An authorized PLC user, an existing authenticated RbacAuthWs session, or a PLC
+  configured for direct access with `disableRbacAuth = TRUE` and mutual TLS.
 - The requested action enabled in the PLC's `allowedOperations` configuration.
 - Trust for the PLC's HTTPS certificate, through curl's default trust configuration or
   `-CaCertificateFile`.
@@ -20,9 +21,11 @@ The sample requires role `CERTWS_admin`. The PLC function block also supports
 both sides (mutual TLS)**. Anyone holding accepted certificates and their private keys can
 then administer the certificate setup within the action masks. Use a **dedicated TLS
 configuration with dedicated certificates exclusively for certificate administration**.
-The function block does not configure or verify mutual TLS. This script currently still
-requires credentials or a session and does not expose a TLS client-certificate option;
-use a mutual-TLS-capable client for certificate-only access. See the
+The function block does not configure or verify mutual TLS. Username and password are
+optional; when both are empty, this script sends requests directly to the configured
+webservice without login fields or an RBAC login call. This does not disable RBAC on the PLC.
+The script does not expose a TLS client-certificate option; client-certificate selection
+must be established separately in the TLS transport before using direct access. See the
 [library security requirements](../CertWsLib/CertWsLibUserGuide.md#411-disabling-per-request-rbac).
 
 The script does not configure or start the PLC service, obtain a session UUID, change
@@ -42,7 +45,7 @@ Replace example addresses, interface names, object names, and paths with your ow
 ```
 
 Startup prompts for a trusted PEM certificate/bundle path (Enter uses default trust),
-then username and password. The menu repeats until you enter `Q`. Select an operation
+then optional username and password (Enter leaves each empty). The menu repeats until you enter `Q`. Select an operation
 number and supply the requested values. An operation error is displayed and returns
 you to the menu.
 
@@ -102,6 +105,31 @@ Obtain `$uuid` through the application's authentication flow first. With `-Sessi
 the script adds an escaped `uuid` query parameter and does not send username/password.
 It does not log in, renew, or refresh sessions. Use the service resource configured for
 session authentication; `certadmin.cgi` is the sample resource.
+
+### Direct access without username/password
+
+Both `-Username` and `-Password` are optional and default to empty (the SecureString
+password defaults to `$null`). With both empty and no `-SessionUuid`, requests are sent
+directly to `-ServiceName` (default `certadmin.cgi`), without `user` or `password` form
+fields, a UUID, or a separate RBAC webservice call:
+
+```powershell
+.\CertWsInterface.ps1 -PlcAddress plc.example.com -Operation 60 -EthIfName IF2 `
+    -NonInteractive -CaCertificateFile 'C:\Certs\trusted-plc.pem'
+```
+
+In interactive mode, leave both optional login prompts empty. In noninteractive mode,
+no login prompts are shown. If either credential is nonempty, both login fields are sent
+and the PLC authenticates them; a missing counterpart remains empty. A supplied
+`-SessionUuid` still takes precedence and suppresses login fields.
+
+The PLC must have `disableRbacAuth = TRUE`; otherwise it rejects missing credentials.
+**Mutual certificate-based TLS partner authentication on both sides is mandatory.**
+Anyone holding accepted certificates and their private keys can administer the enabled
+certificate operations. Use a dedicated TLS configuration and dedicated certificates
+exclusively for certificate administration. The example assumes client-certificate
+selection is already configured separately; `-CaCertificateFile` only configures server
+trust, not client authentication. Do not use `-SkipCertificateCheck` in this mode.
 
 ## 3. Object names, file paths, and file endings
 
@@ -292,14 +320,14 @@ action. `-OutFile` is explicitly rejected on non-export actions.
 |---|---|---|
 | `-PlcAddress` | String; no default | DNS name, IPv4 address, or HTTPS base URL, optionally with port, e.g. `plc.example.com:8443`. HTTPS is prepended if absent. No credentials, resource path, query, or fragment allowed. |
 | `-ServiceName` | String; `certadmin.cgi` | Relative service resource; no query string or `..`. Must match PLC configuration. |
-| `-Username` | String | Stand-alone PLC login name; not sent with `-SessionUuid`. |
-| `-Password` | SecureString | Stand-alone login password; use `$credential.Password` or `Read-Host -AsSecureString`. |
+| `-Username` | String; optional, `''` | Stand-alone PLC login name; optional prompt interactively. Not sent with `-SessionUuid`, or when both login values are empty. |
+| `-Password` | SecureString; optional, `$null` (empty) | Stand-alone login password; use `$credential.Password` or `Read-Host -AsSecureString`. Optional prompt interactively. Omitted together with username when both are empty. |
 | `-SessionUuid` | String | Existing session token; only for the WsRbacAuthUpload implementation internally instancing CertWsLib. Not supported by stand-alone RunCertWs. |
 | `-Operation` | Integer; menu if omitted | One of the 30 operation numbers in section 4. Runs one action and exits. |
 | `-CaCertificateFile` | String; default curl trust if omitted | Nonempty local PEM certificate/bundle path; `.pem` added if no extension. |
 | `-SkipCertificateCheck` | Switch; off | Disables TLS certificate verification, with warning. Test systems only. Cannot be combined with `-CaCertificateFile`. |
 | `-TimeoutSeconds` | Integer; 360 | curl overall request timeout, range 1 through 2147483647 seconds. Connection timeout is fixed at 10 seconds. Does not change the PLC timeout or cancel execution there. |
-| `-NonInteractive` | Switch; off | Never prompts; requires `-Operation` and all required action/login values. |
+| `-NonInteractive` | Switch; off | Never prompts; requires `-Operation` and all required action values. Empty login values select direct access. |
 
 ### Object selection and generation
 

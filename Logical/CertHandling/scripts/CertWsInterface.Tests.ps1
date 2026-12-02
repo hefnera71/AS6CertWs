@@ -291,6 +291,62 @@ Describe 'CertWsLib PowerShell client' {
         [IO.File]::ReadAllBytes($script:testPath).Length | Should Be 5
     }
 
+    It 'sends directly to the configured endpoint without login fields when credentials are omitted' {
+        . "$PSScriptRoot\CertWsInterface.ps1" -PlcAddress plc.example.com -NonInteractive -Operation 50
+        Mock Invoke-CertForm {
+            param($Endpoint, $Fields)
+            $Endpoint | Should Be 'https://plc.example.com/certadmin.cgi'
+            $script:captured = $Fields.Clone()
+            $script:requests++
+            [pscustomobject]@{ status='ok'; operation=$Fields.operation }
+        }
+        function Read-Host { throw 'Must not prompt in noninteractive mode' }
+        $null = Start-CertDemo
+        $script:requests | Should Be 1
+        (Get-CertEndpoint) | Should Be 'https://plc.example.com/certadmin.cgi'
+        $script:captured.operation | Should Be 50
+        $script:captured.ContainsKey('user') | Should Be $false
+        $script:captured.ContainsKey('password') | Should Be $false
+    }
+
+    It 'accepts empty optional credentials interactively and omits the login fields' {
+        $Username = ''
+        $Password = $null
+        $NonInteractive = $false
+        $script:loginPrompts = @()
+        function Read-Host {
+            param($Prompt, [switch]$AsSecureString)
+            $script:loginPrompts += $Prompt
+            if ($AsSecureString) { return (New-Object System.Security.SecureString) }
+            return ''
+        }
+        $null = Start-CertDemo
+        $script:requests | Should Be 1
+        ($script:loginPrompts -join ';') | Should Match 'Username \(optional'
+        ($script:loginPrompts -join ';') | Should Match 'Password \(optional'
+        $script:captured.ContainsKey('user') | Should Be $false
+        $script:captured.ContainsKey('password') | Should Be $false
+    }
+
+    It 'omits explicitly empty credentials but retains RBAC fields when either credential is supplied' {
+        $script:Username = ''
+        $script:Password = New-Object System.Security.SecureString
+        $null = Invoke-CertOperation 50 (Get-CertEndpoint) @{}
+        $script:captured.ContainsKey('user') | Should Be $false
+        $script:captured.ContainsKey('password') | Should Be $false
+        $script:Username = 'maint'
+        $null = Invoke-CertOperation 50 (Get-CertEndpoint) @{}
+        $script:captured.user | Should Be 'maint'
+        $script:captured.ContainsKey('password') | Should Be $true
+        $script:captured.password | Should Be ''
+        $script:Username = $null
+        $script:Password = ConvertTo-SecureString 'secret' -AsPlainText -Force
+        $null = Invoke-CertOperation 50 (Get-CertEndpoint) @{}
+        $script:captured.ContainsKey('user') | Should Be $true
+        $script:captured.user | Should Be ''
+        $script:captured.password | Should Be 'secret'
+    }
+
     It 'uses an existing integrated session without sending credentials' {
         $SessionUuid = 'abc+123'
         $ServiceName = 'certadmin.cgi'

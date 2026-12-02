@@ -6,6 +6,13 @@ Interactive or command-line client for certificate, network, and maintenance ope
 Without -Operation, displays a repeating menu. With -Operation, runs one action.
 Missing required values are prompted unless -NonInteractive is set. Passwords
 are SecureString parameters; use Read-Host -AsSecureString or Get-Credential.
+Username and Password are optional and default to empty. When both are empty,
+requests go directly to ServiceName without user/password fields or an RBAC login.
+This requires disableRbacAuth on the PLC and certificate-based TLS partner
+authentication on BOTH sides. Anyone holding accepted certificates and their
+private keys can administer the enabled certificate operations: use a dedicated
+TLS configuration and dedicated certificates exclusively for certificate administration.
+This script does not configure mutual TLS or select a TLS client certificate.
 Requires curl.exe. TLS verification is on unless -SkipCertificateCheck is set.
 Use -CaCertificateFile to trust a PEM CA bundle or self-signed PLC certificate.
 Extensionless names/paths default to .cer, .key, .crl, or .csr by operation;
@@ -27,8 +34,8 @@ See CertWsInterface.UserGuide.md for parameters and examples.
 param(
     [string]$PlcAddress,
     [string]$ServiceName = 'certadmin.cgi',
-    [string]$Username,
-    [securestring]$Password,
+    [string]$Username = '',
+    [securestring]$Password = $null,
     [string]$SessionUuid,
     [ValidateSet(1,2,10,11,12,13,14,15,20,21,22,23,24,30,31,32,40,41,42,43,50,51,52,60,70,80,81,82,83,84)]
     [int]$Operation,
@@ -375,8 +382,9 @@ function Invoke-CertOperation {
             throw "$key exceeds the PLC field limit ($($limits[$key]) bytes)."
         }
     }
-    if (-not $SessionUuid) {
-        $fields.user = $script:Username
+    if (-not $SessionUuid -and (-not [string]::IsNullOrEmpty($script:Username) -or
+        ($null -ne $script:Password -and $script:Password.Length -gt 0))) {
+        $fields.user = [string]$script:Username
         $fields.password = ConvertFrom-CertSecret $script:Password
         if ([Text.Encoding]::UTF8.GetByteCount($fields.user) -gt 128 -or
             [Text.Encoding]::UTF8.GetByteCount($fields.password) -gt 128) { throw 'Username/password exceed the PLC limit (128 bytes).' }
@@ -411,8 +419,8 @@ function Start-CertDemo {
     if (-not $SkipCertificateCheck) { $CaCertificateFile = Get-CertCaFile $CaCertificateFile }
     if ($SkipCertificateCheck) { Write-Warning 'TLS certificate verification is disabled. Use only on trusted test systems.' }
     if (-not $SessionUuid) {
-        $script:Username = Read-CertValue 'Username' $Username
-        $script:Password = Read-CertValue 'Password' $Password -Secret
+        $script:Username = Read-CertValue 'Username (optional; Enter for none)' $Username -Optional
+        $script:Password = Read-CertValue 'Password (optional)' $Password -Optional -Secret
     }
     if ($Operation) {
         Invoke-CertOperation $Operation $endpoint $initialValues.Clone()
