@@ -4,6 +4,7 @@
    Not approved for production without a security review. *)
 FUNCTION CertWsJsonAddString
 	CertWsJsonAddString := FALSE;
+	(* Escape in scratch storage so a failed capacity check leaves the response untouched. *)
 	IF NOT CertWsJsonEscape(ADR(value), ADR(escaped), SIZEOF(escaped)) THEN
 		RETURN;
 	END_IF;

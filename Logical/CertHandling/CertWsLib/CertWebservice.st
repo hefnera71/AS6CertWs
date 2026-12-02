@@ -20,6 +20,7 @@ FUNCTION_BLOCK CertWebservice
 	END_IF;
 
 	IF NOT enable THEN
+		(* Disabling the HTTP service does not cancel an active backend operation. *)
 		IF internal.Step = CERTWS_STEP_WAIT_RESULT THEN
 			internal.TimeoutRecovery := TRUE;
 		END_IF;
@@ -172,6 +173,7 @@ FUNCTION_BLOCK CertWebservice
 				internal.ArUserAuthenticatePassword_0.Password := internal.ParamPassword;
 				IF internal.ArUserAuthenticatePassword_0.Done OR internal.ArUserAuthenticatePassword_0.Error THEN
 					internal.ArUserAuthenticatePassword_0.Execute := FALSE;
+					(* Authentication has finished; wipe both password copies before checking the role. *)
 					brsmemset(ADR(internal.ParamPassword), 0, SIZEOF(internal.ParamPassword));
 					brsmemset(ADR(internal.ArUserAuthenticatePassword_0.Password), 0, SIZEOF(internal.ArUserAuthenticatePassword_0.Password));
 					IF internal.ArUserAuthenticatePassword_0.IsAuthentic THEN
@@ -221,6 +223,7 @@ FUNCTION_BLOCK CertWebservice
 					CERT_OP_SSL_CREATE, CERT_OP_SSL_MODIFY, CERT_OP_SSL_DELETE:
 						internal.WarmRestartRequired := TRUE;
 				END_CASE;
+				(* Operation masks apply equally to RBAC and certificate-only authentication. *)
 				IF NOT CertWsOperationAllowed(brsatoi(ADR(internal.ParamOperation)), allowedOperations) THEN
 					DeniedCount := DeniedCount + 1;
 					internal.ResponseHeader.status := '403 Forbidden';
@@ -515,6 +518,7 @@ FUNCTION_BLOCK CertWebservice
 					internal.Step := CERTWS_STEP_RESPOND;
 					CertWsWriteLog(internal.ArEventLogGetIdent_0.Ident, CERTWS_LOG_INFO, 'HTTPS certificate operation completed', CertStatus.Operation);
 				ELSIF internal.TON_operation.Q THEN
+					(* Stop waiting, but drain and acknowledge the eventual backend result in WAIT. *)
 					internal.TON_operation.IN := FALSE;
 					internal.TimeoutRecovery := TRUE;
 					internal.ResponseHeader.status := '504 Gateway Timeout';
@@ -541,6 +545,7 @@ FUNCTION_BLOCK CertWebservice
 	internal.ArUserAuthenticatePassword_0();
 	internal.ArUserHasRole_0();
 	internal.ArEventLogGetIdent_0();
+	(* Allow the acceptance response to be submitted before starting the restart delay. *)
 	internal.TON_reboot.PT := T#3s;
 	internal.TON_reboot.IN := internal.RebootPending AND internal.RebootResponseSent;
 	internal.TON_reboot();
@@ -555,6 +560,7 @@ FUNCTION_BLOCK CertWebservice
 		END_IF;
 	END_IF;
 	internal.Webservice();
+	(* Keep the backend cycling even when the HTTP service is disabled. *)
 	Backend(CertCommand := CertCommand, CertParameters := CertParameters, CertStatus := CertStatus, CertData := CertData);
 	status := internal.Webservice.status;
 END_FUNCTION_BLOCK

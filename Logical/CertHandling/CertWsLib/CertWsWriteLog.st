@@ -38,6 +38,7 @@ FUNCTION CertWsWriteLog
 	ELSE
 		ActionName := 'Unknown operation';
 	END_CASE;
+	(* Log action metadata only; callers must not pass credentials or private-key material. *)
 	LogText := arLogText;
 	brsstrcat(ADR(LogText), ADR(' [action='));
 	brsstrcat(ADR(LogText), ADR(ActionName));

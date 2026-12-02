@@ -10,6 +10,7 @@ FUNCTION CertWsJsonEscape
 		RETURN;
 	END_IF;
 
+	(* Every capacity check reserves the trailing NUL; overflow discards partial output. *)
 	WHILE i < brsstrlen(pSrc) DO
 		pChar ACCESS pSrc + i;
 		char := pChar;
@@ -35,6 +36,7 @@ FUNCTION CertWsJsonEscape
 				END_CASE;
 				out := out + 1;
 			0..7, 11, 14..31:
+				(* Remaining control bytes require six-byte JSON Unicode escapes. *)
 				IF out + 6 >= destSize THEN
 					pChar ACCESS pDest;
 					pChar := 0;
