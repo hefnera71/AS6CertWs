@@ -6,7 +6,7 @@ PROGRAM _CYCLIC
 	//
 	// VAR_INPUT (set in Init.st, may be changed at runtime):
 	//   enable, serviceName, rbacRoleName, disableRbacAuth, loggerName, operationTimeout, authBlockTime,
-	//   useSessionAuth, sessionUuid, enableHtmlMode, allowedOperations
+	//   allowedOperations
 	//
 	// VAR_OUTPUT (read-only monitoring, e.g. in Watch or PVI):
 	//   status, Busy, AuthBlocked, RequestCount, OperationCount, DeniedCount,

@@ -347,15 +347,6 @@ Describe 'CertWsLib PowerShell client' {
         $script:captured.password | Should Be 'secret'
     }
 
-    It 'uses an existing integrated session without sending credentials' {
-        $SessionUuid = 'abc+123'
-        $ServiceName = 'certadmin.cgi'
-        (Get-CertEndpoint) | Should Be 'https://plc.example.com/certadmin.cgi?uuid=abc%2B123'
-        $null = Invoke-CertOperation 50 (Get-CertEndpoint) @{}
-        $script:captured.ContainsKey('user') | Should Be $false
-        $script:captured.ContainsKey('password') | Should Be $false
-    }
-
     It 'returns to the menu after invalid selections and supports detail lookup then quit' {
         $Operation = 0
         $NonInteractive = $false

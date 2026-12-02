@@ -10,7 +10,7 @@ Requirements:
 
 - PowerShell 5.1 or later and `curl.exe` available on PATH.
 - A running, cyclically called CertWsLib webservice instance with HTTPS configured.
-- An authorized PLC user, an existing authenticated RbacAuthWs session, or a PLC
+- An authorized PLC user, or a PLC
   configured for direct access with `disableRbacAuth = TRUE` and mutual TLS.
 - The requested action enabled in the PLC's `allowedOperations` configuration.
 - Trust for the PLC's HTTPS certificate, through curl's default trust configuration or
@@ -28,7 +28,7 @@ The script does not expose a TLS client-certificate option; client-certificate s
 must be established separately in the TLS transport before using direct access. See the
 [library security requirements](../CertWsLib/CertWsLibUserGuide.md#411-disabling-per-request-rbac).
 
-The script does not configure or start the PLC service, obtain a session UUID, change
+The script does not configure or start the PLC service, change
 network settings, sign a CSR, or convert certificate file formats. See the
 [CertWsLib user guide](../CertWsLib/CertWsLibUserGuide.md) for PLC configuration and HTTP details.
 
@@ -88,30 +88,12 @@ $connection = @{
 `@connection` is PowerShell hashtable splatting; subsequent examples reuse this hashtable.
 `Get-Credential` itself is interactive and should not be placed in an unattended job.
 
-### Existing session instead of username/password
-
-**UUID authentication is only available with the WsRbacAuthUpload implementation
-(`RbacAuthUploadWebservice`) that internally instances CertWsLib and supplies its
-authenticated session.** The stand-alone RunCertWs/CertWsLib endpoint does not accept a
-UUID instead of credentials; use username/password there.
-
-```powershell
-.\CertWsInterface.ps1 -PlcAddress plc.example.com -ServiceName certadmin.cgi `
-    -SessionUuid $uuid -Operation 50 -Index 0 -NonInteractive `
-    -CaCertificateFile 'C:\Certs\trusted-plc.pem'
-```
-
-Obtain `$uuid` through the application's authentication flow first. With `-SessionUuid`,
-the script adds an escaped `uuid` query parameter and does not send username/password.
-It does not log in, renew, or refresh sessions. Use the service resource configured for
-session authentication; `certadmin.cgi` is the sample resource.
-
 ### Direct access without username/password
 
 Both `-Username` and `-Password` are optional and default to empty (the SecureString
-password defaults to `$null`). With both empty and no `-SessionUuid`, requests are sent
+password defaults to `$null`). With both empty, requests are sent
 directly to `-ServiceName` (default `certadmin.cgi`), without `user` or `password` form
-fields, a UUID, or a separate RBAC webservice call:
+fields or a separate login call:
 
 ```powershell
 .\CertWsInterface.ps1 -PlcAddress plc.example.com -Operation 60 -EthIfName IF2 `
@@ -120,8 +102,7 @@ fields, a UUID, or a separate RBAC webservice call:
 
 In interactive mode, leave both optional login prompts empty. In noninteractive mode,
 no login prompts are shown. If either credential is nonempty, both login fields are sent
-and the PLC authenticates them; a missing counterpart remains empty. A supplied
-`-SessionUuid` still takes precedence and suppresses login fields.
+and the PLC authenticates them; a missing counterpart remains empty.
 
 The PLC must have `disableRbacAuth = TRUE`; otherwise it rejects missing credentials.
 **Mutual certificate-based TLS partner authentication on both sides is mandatory.**
@@ -164,7 +145,7 @@ default. A numeric name such as `-Name 123` is still a name and becomes `123.cer
 `.csr`/`.crl`); it is not interpreted as an index. `-Index` is unchanged.
 
 Defaults never modify PEM text, DNS names, IP addresses, URIs, Ethernet interface names,
-service resources, or session tokens. Blank optional inputs retain their original meaning.
+or service resources. Blank optional inputs retain their original meaning.
 
 | Input | Meaning | Conventional endings and examples |
 |---|---|---|
@@ -320,9 +301,8 @@ action. `-OutFile` is explicitly rejected on non-export actions.
 |---|---|---|
 | `-PlcAddress` | String; no default | DNS name, IPv4 address, or HTTPS base URL, optionally with port, e.g. `plc.example.com:8443`. HTTPS is prepended if absent. No credentials, resource path, query, or fragment allowed. |
 | `-ServiceName` | String; `certadmin.cgi` | Relative service resource; no query string or `..`. Must match PLC configuration. |
-| `-Username` | String; optional, `''` | Stand-alone PLC login name; optional prompt interactively. Not sent with `-SessionUuid`, or when both login values are empty. |
+| `-Username` | String; optional, `''` | Stand-alone PLC login name; optional prompt interactively. Not sent when both login values are empty. |
 | `-Password` | SecureString; optional, `$null` (empty) | Stand-alone login password; use `$credential.Password` or `Read-Host -AsSecureString`. Optional prompt interactively. Omitted together with username when both are empty. |
-| `-SessionUuid` | String | Existing session token; only for the WsRbacAuthUpload implementation internally instancing CertWsLib. Not supported by stand-alone RunCertWs. |
 | `-Operation` | Integer; menu if omitted | One of the 30 operation numbers in section 4. Runs one action and exits. |
 | `-CaCertificateFile` | String; default curl trust if omitted | Nonempty local PEM certificate/bundle path; `.pem` added if no extension. |
 | `-SkipCertificateCheck` | Switch; off | Disables TLS certificate verification, with warning. Test systems only. Cannot be combined with `-CaCertificateFile`. |
@@ -555,7 +535,7 @@ Common cases:
 | Missing required parameter | Supply the input from the action table or allow prompting. |
 | TLS/curl failure | Check address, connectivity, certificate trust, and hostname match. |
 | HTTP 400 | Invalid or oversized input; inspect the returned reason. |
-| HTTP 401 / 403 | Wrong/expired credentials or session, missing role, or disabled action. |
+| HTTP 401 / 403 | Wrong credentials, missing role, or disabled action. |
 | HTTP 409 | Service instance is busy; establish the preceding operation's outcome. |
 | HTTP 500 | Runtime certificate/network failure; inspect `statusID` and reason. |
 | HTTP 503 | Temporary authentication-failure block or a PLC warm restart already pending. |
@@ -570,7 +550,7 @@ send the HTTPS form. The script supplies the form through curl's standard input 
 than putting credentials/key material on curl's command line or in request temporary
 files. This is not a guarantee against privileged inspection or memory exposure.
 Do not place plaintext secrets or private-key text in command history, scripts, transcripts,
-or source control. Treat session UUIDs as credentials.
+or source control.
 
 `-CaCertificateFile` controls the client's HTTPS trust only; it does not import a trusted
 certificate into the PLC. Conversely, operation 13 changes the PLC trusted store, not

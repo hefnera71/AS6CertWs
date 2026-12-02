@@ -17,7 +17,6 @@ Requires curl.exe. TLS verification is on unless -SkipCertificateCheck is set.
 Use -CaCertificateFile to trust a PEM CA bundle or self-signed PLC certificate.
 Extensionless names/paths default to .cer, .key, .crl, or .csr by operation;
 HTTPS trust file paths default to .pem. Explicit extensions are preserved.
-SessionUuid requires the WsRbacAuthUpload implementation that instances CertWsLib.
 See CertWsInterface.UserGuide.md for parameters and examples.
 .EXAMPLE
 .\CertWsInterface.ps1 -PlcAddress plc.example.com
@@ -36,7 +35,6 @@ param(
     [string]$ServiceName = 'certadmin.cgi',
     [string]$Username = '',
     [securestring]$Password = $null,
-    [string]$SessionUuid,
     [ValidateSet(1,2,10,11,12,13,14,15,20,21,22,23,24,30,31,32,40,41,42,43,50,51,52,60,70,80,81,82,83,84)]
     [int]$Operation,
     [string]$Name,
@@ -152,7 +150,6 @@ function Get-CertEndpoint {
         throw 'ServiceName must be a relative resource path without query parameters or parent traversal.'
     }
     $endpoint = $parsed.AbsoluteUri.TrimEnd('/') + '/' + $ServiceName.TrimStart('/')
-    if ($SessionUuid) { $endpoint += '?uuid=' + [System.Uri]::EscapeDataString($SessionUuid) }
     return $endpoint
 }
 
@@ -382,8 +379,8 @@ function Invoke-CertOperation {
             throw "$key exceeds the PLC field limit ($($limits[$key]) bytes)."
         }
     }
-    if (-not $SessionUuid -and (-not [string]::IsNullOrEmpty($script:Username) -or
-        ($null -ne $script:Password -and $script:Password.Length -gt 0))) {
+    if (-not [string]::IsNullOrEmpty($script:Username) -or
+        ($null -ne $script:Password -and $script:Password.Length -gt 0)) {
         $fields.user = [string]$script:Username
         $fields.password = ConvertFrom-CertSecret $script:Password
         if ([Text.Encoding]::UTF8.GetByteCount($fields.user) -gt 128 -or
@@ -418,16 +415,14 @@ function Start-CertDemo {
     $endpoint = Get-CertEndpoint
     if (-not $SkipCertificateCheck) { $CaCertificateFile = Get-CertCaFile $CaCertificateFile }
     if ($SkipCertificateCheck) { Write-Warning 'TLS certificate verification is disabled. Use only on trusted test systems.' }
-    if (-not $SessionUuid) {
-        $script:Username = Read-CertValue 'Username (optional; Enter for none)' $Username -Optional
-        $script:Password = Read-CertValue 'Password (optional)' $Password -Optional -Secret
-    }
+    $script:Username = Read-CertValue 'Username (optional; Enter for none)' $Username -Optional
+    $script:Password = Read-CertValue 'Password (optional)' $Password -Optional -Secret
     if ($Operation) {
         Invoke-CertOperation $Operation $endpoint $initialValues.Clone()
         return
     }
     do {
-        Write-Host "`nCertWsLib certificate management - $($endpoint.Split('?')[0])"
+        Write-Host "`nCertWsLib certificate management - $endpoint"
         foreach ($entry in $operationNames.GetEnumerator()) { Write-Host ('{0,3}  {1}' -f $entry.Key, $entry.Value) }
         Write-Host '  Q  Quit'
         $choice = Read-Host 'Operation'

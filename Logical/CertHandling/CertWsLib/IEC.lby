@@ -7,7 +7,7 @@
     <File Description="Backend data types">BackendTypes.typ</File>
     <File Description="Exported constants">Constants.var</File>
     <File Description="Exported functions and function blocks">CertWsLib.fun</File>
-    <File Description="Configuration, operations and integration guide">CertWsLibUserGuide.md</File>
+    <File Description="Configuration and operations guide">CertWsLibUserGuide.md</File>
     <File>CertWebservice.st</File>
     <File>CertWsBackend.st</File>
     <File>CertWsSslBackend.st</File>
@@ -19,8 +19,6 @@
     <File>CertWsJsonAddDint.st</File>
     <File>CertWsJsonAddDate.st</File>
     <File>CertWsOperationAllowed.st</File>
-    <File>CertWsHtmlEscape.st</File>
-    <File>CertWsHtmlAddString.st</File>
     <File>CertWsWriteLog.st</File>
   </Files>
   <Dependencies>

@@ -5,8 +5,8 @@
 PROGRAM _INIT
 
 	// ------------------------------------------------------------------
-	// Stand-alone CertWebservice (library CertWsLib). No RbacAuthWs needed.
-	// Clients authenticate with user + password on every request (no UUID session).
+	// Stand-alone CertWebservice (library CertWsLib).
+	// Clients authenticate with user + password on every request by default.
 	// The instance executes ArCert operations through its embedded backend.
 	// ------------------------------------------------------------------
 
@@ -23,7 +23,7 @@ PROGRAM _INIT
 	// Anyone holding accepted certificates and their private keys can then administer
 	// the certificate setup within allowedOperations. Use a dedicated TLS configuration
 	// with dedicated certificates exclusively for certificate administration.
-	// The FB cannot configure or verify mutual TLS. Ignored when useSessionAuth is TRUE.
+	// The FB cannot configure or verify mutual TLS.
 	RunCertWs_0.disableRbacAuth := FALSE;
 
 	// loggerName: event-log module for webservice events
@@ -37,15 +37,6 @@ PROGRAM _INIT
 	// authBlockTime: block time after CERTWS_MAX_FAILED_AUTH (5) consecutive failed
 	// authentication or role checks. Blocked requests get HTTP 503 without checking credentials.
 	RunCertWs_0.authBlockTime := T#1m;
-
-	// useSessionAuth: FALSE = stand-alone mode (user/password on each request).
-	// TRUE = only for use behind RbacAuthWs; the request must then carry the UUID of an RbacAuthWs session.
-	RunCertWs_0.useSessionAuth := FALSE;
-	RunCertWs_0.sessionUuid := '';
-
-	// enableHtmlMode: browser forms and raw downloads. Has an effect only with useSessionAuth = TRUE,
-	// i.e. behind RbacAuthWs. Keep FALSE in stand-alone mode. See CertWsLib/CertWsLibUserGuide.md, section HTML mode.
-	RunCertWs_0.enableHtmlMode := FALSE;
 
 	// ------------------------------------------------------------------
 	// allowedOperations: runtime allow masks (CertWsOperationSetupType).
