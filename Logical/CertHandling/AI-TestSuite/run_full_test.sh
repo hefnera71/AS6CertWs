@@ -9,7 +9,8 @@
 # and the integrated TstWsRAU endpoint (for the HTML-mode tests, see CertWsLibUserGuide.md).
 #
 # Usage:
-#   export CERTDEMO_USER=<user with WEB_Uploader> CERTDEMO_PASSWORD=<password>
+#   export CERTDEMO_USER=<user with CERTWS_admin> CERTDEMO_PASSWORD=<password>
+#   Authentication tests require disableRbacAuth=FALSE and useSessionAuth=FALSE.
 #   export CERTDEMO_BAD_USER=<user without role> CERTDEMO_BAD_PASSWORD=<password>   # optional, role test
 #   export INTEGRATED_URL=https://<plc>                                              # optional, HTML tests
 #   ./run_full_test.sh [LOG_FILE]        # default ./certdemo_test_run.log
@@ -163,7 +164,7 @@ run_test A02 "POST without user and password fields is rejected" "ok:user authen
 run_test A03 "wrong password" "fail:user authentication failed" -- \
     bash -c "source '$HERE/certdemo_common.sh'; CERTDEMO_PASSWORD=wrong certdemo_op 50 --data-urlencode index=0"
 if [ -n "$CERTDEMO_BAD_USER" ]; then
-    run_test A04 "valid password, user without role WEB_Uploader" "fail:required role not assigned" -- \
+    run_test A04 "valid password, user without role CERTWS_admin" "fail:required role not assigned" -- \
         bash -c 'source "$1"; CERTDEMO_USER="$2" CERTDEMO_PASSWORD="$CERTDEMO_BAD_PASSWORD" certdemo_op 50 --data-urlencode index=0' _ "$HERE/certdemo_common.sh" "$CERTDEMO_BAD_USER"
 else
     say "- A04 skipped: CERTDEMO_BAD_USER not set"

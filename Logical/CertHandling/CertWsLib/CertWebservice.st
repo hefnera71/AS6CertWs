@@ -13,7 +13,7 @@ FUNCTION_BLOCK CertWebservice
 		internal.TON_authBlock.IN := FALSE;
 	END_IF;
 	internal.TON_authBlock();
-	AuthBlocked := internal.TON_authBlock.IN;
+	AuthBlocked := internal.TON_authBlock.IN AND NOT disableRbacAuth AND NOT useSessionAuth;
 
 	IF internal.Webservice.send AND internal.RebootPending THEN
 		internal.RebootResponseSent := TRUE;
@@ -183,6 +183,16 @@ FUNCTION_BLOCK CertWebservice
 				internal.ResponseHeader.status := '405 Method Not Allowed';
 				internal.ResponseData := '{"status":"error","reason":"POST required"}';
 				internal.Step := CERTWS_STEP_RESPOND;
+			ELSIF disableRbacAuth THEN
+				(* SECURITY: With user/password and role authentication disabled, TLS MUST use
+				   certificate-based partner authentication on BOTH sides (mutual TLS).
+				   Anyone with accepted certificates and their private keys can administer the
+				   certificate setup within allowedOperations. Use a dedicated TLS configuration
+				   with dedicated certificates exclusively for certificate administration.
+				   This FB cannot configure or verify these TLS requirements. *)
+				brsmemset(ADR(internal.ParamPassword), 0, SIZEOF(internal.ParamPassword));
+				internal.Step := CERTWS_STEP_START;
+				CertWsWriteLog(internal.ArEventLogGetIdent_0.Ident, CERTWS_LOG_WARNING, 'HTTPS certificate operation relies on TLS partner authentication; RBAC disabled', brsatoi(ADR(internal.ParamOperation)));
 			ELSIF AuthBlocked THEN
 				internal.ResponseHeader.status := '503 Service Unavailable';
 				internal.ResponseData := '{"status":"error","reason":"temporarily blocked after authentication failures"}';

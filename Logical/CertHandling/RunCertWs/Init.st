@@ -18,6 +18,14 @@ PROGRAM _INIT
 	// Without it the request gets HTTP 403 "required role not assigned".
 	RunCertWs_0.rbacRoleName := 'CERTWS_admin';
 
+	// disableRbacAuth: FALSE preserves per-request username/password and role checks.
+	// Set TRUE only with certificate-based TLS partner authentication on BOTH sides.
+	// Anyone holding accepted certificates and their private keys can then administer
+	// the certificate setup within allowedOperations. Use a dedicated TLS configuration
+	// with dedicated certificates exclusively for certificate administration.
+	// The FB cannot configure or verify mutual TLS. Ignored when useSessionAuth is TRUE.
+	RunCertWs_0.disableRbacAuth := FALSE;
+
 	// loggerName: event-log module for webservice events
 	// (authorized, denied, authentication failed, completed). Keep logging working.
 	RunCertWs_0.loggerName := '$$arlogusr';

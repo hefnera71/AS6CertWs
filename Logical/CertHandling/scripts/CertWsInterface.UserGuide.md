@@ -15,6 +15,16 @@ Requirements:
 - Trust for the PLC's HTTPS certificate, through curl's default trust configuration or
   `-CaCertificateFile`.
 
+The sample requires role `CERTWS_admin`. The PLC function block also supports
+`disableRbacAuth = TRUE`, but only with **certificate-based TLS partner authentication on
+both sides (mutual TLS)**. Anyone holding accepted certificates and their private keys can
+then administer the certificate setup within the action masks. Use a **dedicated TLS
+configuration with dedicated certificates exclusively for certificate administration**.
+The function block does not configure or verify mutual TLS. This script currently still
+requires credentials or a session and does not expose a TLS client-certificate option;
+use a mutual-TLS-capable client for certificate-only access. See the
+[library security requirements](../CertWsLib/CertWsLibUserGuide.md#411-disabling-per-request-rbac).
+
 The script does not configure or start the PLC service, obtain a session UUID, change
 network settings, sign a CSR, or convert certificate file formats. See the
 [CertWsLib user guide](../CertWsLib/CertWsLibUserGuide.md) for PLC configuration and HTTP details.

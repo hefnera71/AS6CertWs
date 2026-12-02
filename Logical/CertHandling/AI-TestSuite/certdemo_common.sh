@@ -6,7 +6,7 @@
 # Environment variables:
 #   CERTDEMO_URL       base URL of the PLC, default https://127.0.0.1
 #   CERTDEMO_RESOURCE  HTTPS resource, default certadmin.cgi (must match serviceName in RunCertWs/Init.st)
-#   CERTDEMO_USER      user that holds the role WEB_Uploader
+#   CERTDEMO_USER      user that holds the role CERTWS_admin (RBAC must be enabled)
 #   CERTDEMO_PASSWORD  password of that user (passed in the POST body; avoid shell history)
 #   CERTDEMO_INSECURE  1 (default) = curl -k, needed for the self-signed PLC certificate; 0 = verify
 #   CERTDEMO_TIMEOUT   curl max time in seconds, default 360 (ArCert key generation can be slow)

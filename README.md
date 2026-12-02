@@ -40,7 +40,16 @@ Simulation mode may temporarily change hardware simulation settings; disable sim
 before transferring to real hardware.
 
 The HTTPS resource is `certadmin.cgi`; each request uses an existing PLC username/password
-with role `WEB_Uploader`. UUID sessions and browser HTML mode require the separate
+with role `CERTWS_admin`. The `disableRbacAuth` input defaults to `FALSE`, preserving
+username/password and role checks. Set it to `TRUE` only after configuring
+**certificate-based TLS partner authentication on both sides (mutual TLS)**: the PLC
+must authenticate the client certificate, and the client must authenticate the PLC certificate.
+Anyone holding accepted certificates and their private keys can then administer the
+certificate setup within the enabled action masks. **Use a dedicated TLS configuration
+with dedicated certificates exclusively for certificate administration**, not certificates
+shared with other services or users. The function block neither configures nor verifies mutual TLS.
+
+UUID sessions and browser HTML mode require the separate
 WsRbacAuthUpload implementation and are not provided by this project.
 All certificate action masks are enabled, including destructive operations and private-key
 export. SSL configuration management via ArSsl (operations 80-84: list, details, create,

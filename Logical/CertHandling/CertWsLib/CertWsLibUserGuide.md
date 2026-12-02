@@ -29,7 +29,7 @@ confirmed warm restart when separately enabled. Each
 |---|---|---|
 | `CertWebservice` (function block) | library `CertHandling/CertWsLib` | HTTPS endpoint, authentication, role check, allowed-action masks, JSON responses and embedded ArCert executor |
 
-The function block can be used **stand-alone** (own task, user and password on every request; this guide and
+The function block can be used **stand-alone** (own task, user and password on every request by default; this guide and
 `RunCertWs` show this) or **integrated** behind `RbacAuthWs` (a UUID session from `authenticate.cgi`; see section 8).
 
 ```
@@ -43,8 +43,11 @@ HTTP client ──HTTPS POST──► CertWebservice (task RunCertWs) ──► 
 - Automation Studio 6.7 or later, Automation Runtime 6.8.x (tested with 6.8.1), an X20 CPU or ARSim.
 - Libraries used by `CertWsLib`: `ArCert`, `ArSsl`, `AsARCfg`, `ArUser`, `ArEventLog`, `AsHttp`, `AsBrStr`, `astime`, `standard`, `sys_lib`
   (already listed in `CertHandling/CertWsLib/IEC.lby`).
-- A user with the role named in `rbacRoleName` (default `WEB_Uploader`) in the User/Role configuration.
+- With RBAC enabled (the default), a user with the role named in `rbacRoleName`
+  (`CERTWS_admin` in `RunCertWs`) in the User/Role configuration.
 - TLS: the PLC uses a self-signed certificate in the test setup. Use a verified certificate in production.
+- With `disableRbacAuth = TRUE`, certificate-based TLS partner authentication on **both sides**
+  is mandatory; see section 4.1.1.
 
 ## 3. Add the library to your own task (step by step)
 
@@ -76,14 +79,40 @@ the four former `VAR_IN_OUT` arguments from existing `CertWebservice` and
 |---|---|---|---|
 | `enable` | BOOL | Starts/stops the HTTPS resource. FALSE closes the service. | TRUE |
 | `serviceName` | STRING[100] | HTTPS resource, for example `certadmin.cgi`. Clients POST to `https://<plc>/<serviceName>`. | `certadmin.cgi` |
-| `rbacRoleName` | STRING[128] | Role the authenticated user must hold. Missing role → HTTP 403. | `WEB_Uploader` |
+| `rbacRoleName` | STRING[128] | Role the authenticated user must hold when RBAC is enabled. Missing role → HTTP 403. | `CERTWS_admin` |
+| `disableRbacAuth` | BOOL | TRUE skips per-request username/password and role checks; requires mutual TLS with dedicated certificates (section 4.1.1). Ignored in session mode. | FALSE |
 | `loggerName` | STRING[32] | Event-log module, for example `$$arlogusr`. Events are logged here. | `$$arlogusr` |
 | `operationTimeout` | TIME | Maximum wait for the embedded backend. After it, HTTP 504; the late result is acknowledged automatically. | `T#300s` |
 | `authBlockTime` | TIME | Block time after 5 consecutive failed authentications or role checks. Blocked requests get HTTP 503. | `T#1m` |
-| `useSessionAuth` | BOOL | FALSE = stand-alone (user and password per request). TRUE = only behind RbacAuthWs with a UUID. | FALSE |
+| `useSessionAuth` | BOOL | FALSE = stand-alone (RBAC unless explicitly disabled). TRUE = only behind RbacAuthWs with a UUID; takes precedence over `disableRbacAuth`. | FALSE |
 | `sessionUuid` | STRING[32] | UUID of an RbacAuthWs session; used only when `useSessionAuth` is TRUE. | `''` |
 | `enableHtmlMode` | BOOL | Browser forms and raw downloads. Works only with `useSessionAuth` TRUE (section 8). | FALSE |
 | `allowedOperations` | CertWsOperationSetupType | Runtime allow masks per workflow section (section 5). Zero denies that section. | certificate sections enabled; maintenance disabled |
+
+### 4.1.1 Disabling per-request RBAC
+
+`disableRbacAuth` defaults to `FALSE` even if it is not assigned, preserving existing
+username/password authentication and the `rbacRoleName` check. With `useSessionAuth = FALSE`,
+setting `disableRbacAuth := TRUE` skips both checks and their authentication-failure block.
+Clients may omit `user` and `password`; supplied credentials are not checked. POST, operation
+masks, parameter validation and explicit operation confirmations still apply. Session mode
+continues to require a valid UUID regardless of this input. Configure authentication inputs
+before enabling the service; changing them does not reauthenticate a request already in progress.
+
+> **SECURITY — mandatory when disabling user/role authentication:** TLS must use
+> **certificate-based partner authentication on both sides (mutual TLS)**. The PLC must
+> require and validate the client certificate, and the client must validate the PLC certificate.
+> Encryption or server-only authentication is not sufficient. Anyone holding accepted
+> certificates and their private keys can administer the certificate setup within
+> `allowedOperations`, without a PLC user account or role check. **Use a dedicated TLS
+> configuration with dedicated certificates exclusively for certificate administration**;
+> do not reuse certificates or trust intended for other services or general users.
+> Configure and verify this externally before setting the input to TRUE: this function block
+> cannot configure or verify TLS partner authentication.
+
+The bypass is logged as a warning for each request. Failed RBAC attempts and their timer
+are not cleared by the bypass; they can still block requests if RBAC is re-enabled before
+the block expires.
 
 ### 4.2 Internal backend
 
@@ -97,7 +126,7 @@ and 8192 bytes for private keys; the export capacity is 16384 bytes.
 |---|---|---|
 | `status` | UINT | AsHttp service status. |
 | `Busy` | BOOL | An HTTPS operation is in progress. |
-| `AuthBlocked` | BOOL | Requests are temporarily blocked (HTTP 503). |
+| `AuthBlocked` | BOOL | Per-request RBAC is active and requests are temporarily blocked (HTTP 503). FALSE in bypass/session mode. |
 | `RequestCount` | UDINT | HTTP requests received. |
 | `OperationCount` | UDINT | Certificate operations completed and maintenance actions accepted. |
 | `DeniedCount` | UDINT | Authenticated requests rejected by `allowedOperations`. |
@@ -118,7 +147,8 @@ Read these with Watch or `as plc var read <Task>:<Instance>.<Field>`.
 ## 5. Allowed-action setup (`allowedOperations`)
 
 The setup is a structure with one `DWORD` per workflow section. A bit set to 1 enables the operations of
-that bit; 0 disables them. The check runs **after** authentication and the role check. A disabled
+that bit; 0 disables them. The check runs **after** the configured authentication path,
+including when per-request RBAC is disabled. A disabled
 operation is answered with HTTP 403 `operation disabled by configuration`, starts no ArCert call, and
 increments `DeniedCount`. Unknown operation numbers are always disabled.
 
@@ -188,7 +218,8 @@ Private keys and their export are the most sensitive operations. Keep `PrivateKe
 - Method: **POST** only. Other methods → HTTP 405 `POST required`.
 - Content type: `application/x-www-form-urlencoded`. The PowerShell client encodes form values.
 - URL: `https://<plc>/<serviceName>` (stand-alone).
-- Required fields: `user`, `password`, `operation`.
+- Required fields: `operation`; also `user` and `password` when per-request RBAC is enabled
+  (`useSessionAuth = FALSE` and `disableRbacAuth = FALSE`).
 - Operation 70 additionally requires `confirmReboot=true`.
 - Binary data: Base64 in `data` (certificates, CRL, CSR import), `privateKeyData` (private key import).
   Base64 `+ / =` must be URL-encoded in the form body.
@@ -454,7 +485,8 @@ certificate form with result pages and raw downloads. It is meant for manual tes
 ### 8.2 Howto (browser, integrated endpoint)
 
 1. Open `https://<plc>/authenticate.cgi?mode=html` in a browser. Accept the self-signed certificate.
-2. Enter the user name and password of a user with role `WEB_Uploader`, then submit.
+2. Enter the user name and password of a user with the role required by the integrated login
+   endpoint (`CERTWS_admin` in this project's stand-alone sample), then submit.
 3. The action page opens. Follow **Certificate administration**. The URL is
    `https://<plc>/certadmin.cgi?uuid=<uuid>&mode=html`. The uuid is part of the URL the login created.
 4. Choose the operation number in the form. Fill in the fields that the operation needs (section 6.5).
@@ -490,11 +522,15 @@ UUID, the role, and the masks. The browser stores the UUID in the URL, so use it
 
 ## 9. Security checklist
 
-- Use an own `serviceName` and a dedicated role (not `WEB_Uploader` from the sample).
+- Use an own `serviceName` and a dedicated role (`CERTWS_admin` in the sample).
+- Keep `disableRbacAuth = FALSE` unless mutual certificate-based TLS partner authentication
+  is configured on both sides. Anyone with accepted certificates and their private keys can
+  administer the enabled certificate operations. Use a dedicated TLS configuration with
+  dedicated certificates exclusively for certificate administration (section 4.1.1).
 - Set `allowedOperations` explicitly. Keep `OwnCertificate` export, `PrivateKey` export and delete, and
   all `Delete*` bits disabled unless a workflow needs them. Limit `SslConfiguration` to
   `CERTWS_SSL_READ` unless SSL configurations must be changed remotely.
-- Use `useSessionAuth = FALSE` only with user accounts that are dedicated to certificate work.
+- With per-request RBAC enabled, use accounts that are dedicated to certificate work.
 - Replace the self-signed TLS certificate and use `-CaCertificateFile` with the PowerShell client.
 - Keep `loggerName` valid: the webservice writes its audit trail there.
 - Each log entry includes an action name and operation number, for example
@@ -517,6 +553,14 @@ and response/error handling. They do not prove PLC authentication, runtime behav
 certificate-store changes. Operations 80–84 were built successfully but have not yet been
 exercised on a controller or ARSim in this workspace. Project build and ARSim evidence are not included in this workspace.
 Perform live operations only with an authorized account, verified TLS, and disposable test objects.
+
+The `disableRbacAuth` path has been built but not runtime-tested. Before using it, verify
+on an isolated mutual-TLS endpoint that missing/untrusted client certificates are rejected
+by TLS and that the client rejects an untrusted PLC certificate. With accepted certificates,
+verify a read-only POST without credentials succeeds, GET still returns 405, and a masked
+operation still returns 403. With RBAC re-enabled, missing credentials must return 401 and
+a valid user without `CERTWS_admin` must return 403. In session mode, an invalid UUID must
+still return 401 even when `disableRbacAuth` is TRUE.
 
 ## 11. Embedded backend
 

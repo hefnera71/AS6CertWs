@@ -7,6 +7,7 @@
 		enable : BOOL; (*Enable and register the HTTPS service*)
 		serviceName : STRING[100]; (*HTTPS resource name, for example certservice.cgi*)
 		rbacRoleName : STRING[128]; (*Required Automation Runtime user role*)
+		disableRbacAuth : BOOL; (*FALSE keeps user/password and role checks; TRUE requires mutual TLS with dedicated certificates; ignored in session mode*)
 		loggerName : STRING[32]; (*Event-log module name*)
 		operationTimeout : TIME; (*Maximum time to wait for backend completion*)
 		authBlockTime : TIME; (*Block time after repeated authentication failures*)

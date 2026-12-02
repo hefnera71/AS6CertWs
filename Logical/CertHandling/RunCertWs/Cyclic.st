@@ -5,7 +5,7 @@ PROGRAM _CYCLIC
 	// Call CertWebservice once per cycle. The FB is a function block with state, so it must be called every cycle.
 	//
 	// VAR_INPUT (set in Init.st, may be changed at runtime):
-	//   enable, serviceName, rbacRoleName, loggerName, operationTimeout, authBlockTime,
+	//   enable, serviceName, rbacRoleName, disableRbacAuth, loggerName, operationTimeout, authBlockTime,
 	//   useSessionAuth, sessionUuid, enableHtmlMode, allowedOperations
 	//
 	// VAR_OUTPUT (read-only monitoring, e.g. in Watch or PVI):
