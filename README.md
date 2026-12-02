@@ -1,7 +1,7 @@
 # AS6CertWs
 
 Stand-alone B&R Automation Studio 6 example for administering controller certificates
-and TLS/SSL configurations over HTTPS. The project is derived from A6CodeSamples.
+and TLS/SSL configurations over HTTPS.
 
 **Development example, not a production-ready security configuration.** Review the
 code, TLS setup, users, roles, firewall and operation permissions before deployment.
